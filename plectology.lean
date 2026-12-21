@@ -7,7 +7,7 @@ import Mathlib.Data.Finset.Lattice.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Function.Basic
 
--- These are just a few preliminary sketches relating to weaver theory.   
+-- These are just a few preliminary sketches relating to weaver theory.
 /-! # MyModule -/
 
 def toFun (l : List (Finset ℕ)) : (Fin l.length  → Finset ℕ) :=
@@ -72,50 +72,7 @@ def selectorLeq (l1 : List ℕ) (l2 : List ℕ) : Bool :=
                   | _ => false)
    |_ => true)
 
-inductive Term where
-| primitive : String -> Nat → Term
-| upsilon : Weaver -> Term -> Term
-| pi : List Nat -> Term -> List Term -> Term
-| and : Term -> Term -> Term
-| neg : Term -> Term
-| quant : Term -> Term
 
-
-def valency (t : Term) : Option ℕ :=
- match t with
- | Term.primitive _ n => some n
- | Term.upsilon w s => (match valency s with
-                        | some p => if (p = w.dom) then some (w.range) else none
-                        | _ => none)
- | Term.pi s t l => (match valency t with
-                       | some n => if s.length =  n then let v := l.map (fun i => valency i)
-                          (match getOplist v with
-                            | some u => if selectorLeq s u then some s.sum else none
-                            | _ => none) else none
-                       | _ => none)
- |  Term.and t s => (match valency t with
-                        | some n => (match valency s with
-                                      |some m => some (n + m)
-                                      | _ => none)
-                        | _ => none)
- |  Term.neg t => valency t
- |  Term.quant t => (match valency t with
-                     | some n => if n ≥ 1 then some ( n - 1 ) else none
-                     | _ => none)
-
-def foo:= Term.primitive "S" 3
-
-def goo:= Term.pi [2,2,0] foo [foo, foo, foo]
-
-#eval valency goo
-
-def NTLTerm := { t : Term //  (valency t).isSome }
-
-def valency2 (t : NTLTerm) : ℕ :=  match (valency t.val) with
-  | some n => n
-  | _ => 0
-
-#check valency2
 
 
 def FinSetUnion2 (t : Type*) [DecidableEq t] (s : List (Finset t)) : Finset t :=
@@ -362,3 +319,49 @@ def shift [DecidableEq t1][DecidableEq t2][Inhabited t2](w : plectum3 t1)(l2 : L
   {domain := l2, dup := nd, plect:= w.plect.map (fun s => s.image (exten2 t1 t2 w.domain l2 eq w.dup nd)), disj:= th4 t1 t2 w.domain l2 eq w.dup nd w.plect w.disj, union:= by have g:= w.union; rw[image_list_union2 (exten2 t1 t2 w.domain l2 eq w.dup nd) w.plect]; rw[w.union]; apply extWhole2 t1 t2 w.domain l2 eq w.dup nd        }
 
 #check shift
+
+
+inductive Term where
+| primitive : String -> Nat → Term
+| upsilon : plectum3 ℕ  -> Term -> Term
+| pi : List Nat -> Term -> List Term -> Term
+| and : Term -> Term -> Term
+| neg : Term -> Term
+| quant : Term -> Term
+
+
+def valency (t : Term) : Option ℕ :=
+ match t with
+ | Term.primitive _ n => some n
+ | Term.upsilon w s => (match valency s with
+                        | some p => if (p = w.domain.length) then some (w.plect.length) else none
+                        | _ => none)
+ | Term.pi s t l => (match valency t with
+                       | some n => if s.length =  n then let v := l.map (fun i => valency i)
+                          (match getOplist v with
+                            | some u => if selectorLeq s u then some s.sum else none
+                            | _ => none) else none
+                       | _ => none)
+ |  Term.and t s => (match valency t with
+                        | some n => (match valency s with
+                                      |some m => some (n + m)
+                                      | _ => none)
+                        | _ => none)
+ |  Term.neg t => valency t
+ |  Term.quant t => (match valency t with
+                     | some n => if n ≥ 1 then some ( n - 1 ) else none
+                     | _ => none)
+
+def foo:= Term.primitive "S" 3
+
+def goo:= Term.pi [2,2,0] foo [foo, foo, foo]
+
+#eval valency goo
+
+def NTLTerm := { t : Term //  (valency t).isSome }
+
+def valency2 (t : NTLTerm) : ℕ :=  match (valency t.val) with
+  | some n => n
+  | _ => 0
+
+#check valency2
