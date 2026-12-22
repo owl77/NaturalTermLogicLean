@@ -145,8 +145,52 @@ structure weaver (t : Type*) [DecidableEq t] where
   disj : plect.Pairwise Disjoint
   union : (listUnion plect) = domain.toFinset
 
+structure weaver2 (t : Type*)[DecidableEq t] where
+ weaver : weaver t
+ nonempty: ∀ s ∈  weaver.plect, ¬s = ∅
+
 
 def indexW [DecidableEq t](w : weaver t): ℕ × ℕ := (w.domain.length, w.plect.length)
+
+theorem dupList [DecidableEq t]: ∀ (l : List (Finset t)), (∀ s ∈ l, ¬s = ∅) ∧ l.Pairwise Disjoint →  l.Nodup:= by
+ intro l
+ induction l
+ intro
+ rename_i a
+ obtain ⟨ a1, a2⟩ := a
+ simp_all
+ rename_i inst head tail tail_ih
+ intro h
+ obtain ⟨h1, h2⟩ := h
+ rw[List.pairwise_iff] at h2
+ obtain h2 | h2 := h2
+ rw[h2]
+ simp
+ obtain ⟨ a', ah1, ah2, ah3, ah4 ⟩ := h2
+ obtain ⟨ p1, p2 ⟩ := List.cons.inj ah4
+ rw[← p2] at ah3
+ rw[← p1] at ah2
+ rw[← p2] at ah2
+ have help: ∀ s ∈ tail, ¬s = ∅:= by intro s hp; let u:= List.mem_cons_of_mem head hp;specialize h1 s ; apply h1 at u;assumption
+ let prem:=  And.intro help  ah3
+ apply tail_ih at prem
+ rw[List.nodup_iff_pairwise_ne]
+ simp
+ constructor
+ intro a'
+ specialize ah2 a'
+ intro o
+ apply ah2 at o
+ intro abs
+ rw[← abs] at o
+ rw[disjoint_self] at o
+ simp at o
+ specialize h1 head
+ simp at h1
+ rw[o] at h1
+ simp at h1
+ rw[← List.nodup_iff_pairwise_ne]
+ assumption
 
 -- Now for an example of a weaver over ℕ
 
@@ -276,6 +320,9 @@ def shift2 [DecidableEq t1][DecidableEq t2][Inhabited t2](w : weaver t1)
 (l2 : List t2)(nd : l2.Nodup)(eq : w.domain.length = l2.length): weaver t2:=
  {domain := l2, dup := nd , plect := w.plect.map (fun s => Finset.image  (exten w.domain l2) s),
   disj :=  th5 t1 t2 w.domain l2 eq w.dup nd w.plect w.disj (by let k:= help_disj w.plect; let k2:= w.union; rw[k2] at k; assumption)  ,  union := by have g := w.union;  rw[image_list_union2 (exten w.domain l2) w.plect]; rw[g]; apply extWhole3 t1 t2 w.domain l2 eq w.dup nd}
+
+
+#check Finset.Nonempty.image
 
 -- We now have the basis for defining sharp, shift and composition
 
