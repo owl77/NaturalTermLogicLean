@@ -7,47 +7,11 @@ import Mathlib.Data.Finset.Lattice.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Function.Basic
 
--- These are just a few preliminary sketches relating to weaver theory.
+-- These are just a few preliminary sketches relating to weaver theory and the definition of
+-- NTL terms. The goal is to formalize and check the paper
+-- Natural Term Logic https://arxiv.org/abs/2401.01668 by Clarence Lewis Protin (2026)
+
 /-! # MyModule -/
-
-def toFun (l : List (Finset ℕ)) : (Fin l.length  → Finset ℕ) :=
-fun x => if x < l.length then l[x]!  else ∅
-
-
-def IsDisjointFamily (F : Fin n → Finset ℕ) : Prop :=
-  Pairwise (fun i j =>  Disjoint (F i) (F j) )
-
-
-def FinSetUnion (s : List (Finset ℕ)) : Finset ℕ :=
- match s with
-  | x::w => x ∪ FinSetUnion w
-  |_ => ∅
-
-def FinSetDisjoint (s : List (Finset ℕ)) : Bool :=
- match s with
-  | [] => true
-  | x :: w => if (FinSetDisjoint w) then w.Forall (fun s => s ∩ x = ∅) else false
-
-
-#eval FinSetDisjoint [{1,2}, {2,4}]
-
-
-def FinSetDisjoint2 (s : List (Finset ℕ)) : Prop :=
- match s with
-  | [] => true
-  | x :: w =>  FinSetDisjoint2 w ∧  w.Forall (fun s => s ∩ x = ∅)
-
-
-theorem foo1: FinSetDisjoint2 [{1,2}, {3,4}] := by
-   unfold FinSetDisjoint2
-   simp
-   unfold FinSetDisjoint2
-   simp
-   unfold FinSetDisjoint2
-   rfl
-
-
-#check foo1
 
 
 def extend {n m : Nat} (f : Fin n → Fin m) (default : Nat) : Nat → Nat :=
@@ -55,7 +19,7 @@ def extend {n m : Nat} (f : Fin n → Fin m) (default : Nat) : Nat → Nat :=
 
 
 
-def getOplist (l : List (Option ℕ)) : (Option (List ℕ)) := match l with
+def getOplist [DecidableEq t] (l : List (Option t)) : (Option (List t)) := match l with
   | x::q => (match x with
                | some n => (match getOplist q with
                             | some w => some (n :: w)
@@ -73,29 +37,9 @@ def selectorLeq (l1 : List ℕ) (l2 : List ℕ) : Bool :=
    |_ => true)
 
 
-
-
-def FinSetUnion2 (t : Type*) [DecidableEq t] (s : List (Finset t)) : Finset t :=
- match s with
-  | x::w => x ∪ FinSetUnion2 t w
-  |_ => ∅
-
-def FinSetDisjoint3 (t : Type*) [DecidableEq t] (s : List (Finset t)) : Prop :=
- match s with
-  | [] => true
-  | x :: w =>  FinSetDisjoint3 t w ∧  w.Forall (fun s => s ∩ x = ∅)
-
-
 def exten [Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2) : t1 → t2
 := fun x => l2.getD (l1.idxOf x) default
 
-
-#check List.getD
-#check List.idxOf
-#check List.Nodup.getElem_inj_iff
-#check List.getD_eq_getElem
-#check List.idxOf_inj
-#check List.getElem_mem
 
 
 theorem ext1 : ∀ (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(_ : l1.length = l2.length)(a b: t1)(_ : l1.Nodup)(d2 : l2.Nodup),
@@ -116,12 +60,6 @@ a ∈ l1 ∧ b ∈ l1 → (exten l1 l2) a = (exten l1 l2) b → a = b := by
   assumption
 
 
-#check ext1
-#check List.idxOf_lt_length_iff
-#check List.get_mem
-#check List.getD_getElem?
-
-
 theorem getD_of_lt (l : List α) (n : Nat) (d : α)
     (h : n < l.length) :
     l.getD n d = l[n] := by
@@ -133,167 +71,179 @@ def exten2 (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 :
  fun ⟨ x, h ⟩ => ⟨ exten l1 l2 x, by rename_i x; unfold exten; rw[← List.idxOf_lt_length_iff] at h; rw[eq] at h;rw[getD_of_lt l2 (List.idxOf x l1) default]; let i: Fin l2.length := ⟨ List.idxOf x l1, h ⟩; apply List.get_mem l2 i; assumption⟩
 
 
- #check exten2
 
-theorem injW : forall (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(eq : l1.length = l2.length)(d1 : l1.Nodup)(d2 : l2.Nodup), Function.Injective (exten2 t1 t2 l1 l2 eq d1 d2) := by
- unfold Function.Injective
- simp
- intro t1 t2 i1 d1 d2 l1 l2 eq nd1 nd2 a c1 b c2
- unfold exten2
- simp_all
- apply ext1 t1 t2 l1 l2 eq a b nd1 nd2 ⟨ c1, c2⟩
+theorem getAttach2 : ∀ (t : Type*) [DecidableEq t] (L : List t) ( a : t) (p : a ∈ L),
+   a   ∈  L.toFinset  := by
+   intro t dec L a p
+   rw[← List.mem_toFinset] at p
+   exact p
 
-#check injW
-#check Finset.image
-#check List.mem_toFinset
-#check List.mem_toFinset
-
-def listAttach {t : Type*} [DecidableEq t] (L : List t) :
-    Finset {x : t // x ∈ L} :=
-  (L.toFinset.attach).map
-    { toFun := fun x => ⟨x.val, by
-        exact (List.mem_toFinset).mp x.property⟩
-      inj' := by
-        intro a b h
-        apply Subtype.ext
-        simp at h
-        rw[h] }
-
- theorem getAttach : ∀ (t : Type*)[DecidableEq t](L : List t)( a : t) (p: a ∈ L),   ⟨ a, p⟩   ∈  (listAttach L) := by
-   intro t
-   intro i
-   intro L
-   intro a
-   intro p
-   unfold listAttach
-   simp
-   use a
-   use p
-   rfl
-
-
-theorem epiW : forall (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(eq : l1.length = l2.length)(d1 : l1.Nodup)(d2 : l2.Nodup), ∀ (y : { x : t2 // x ∈  l2}), ∃ (x : { x : t1 // x ∈ l1}), (exten2 t1 t2 l1 l2 eq d1 d2) x = y := by
- intro t1 t2 i d1 d2 l1 l2 eq d1 d2  y
- unfold exten2
- simp_all
- unfold exten
- simp_all
- obtain ⟨ y1, y2⟩ := y
- rw[← List.idxOf_lt_length_iff] at y2
- rw[← eq] at y2
- use l1[List.idxOf y1 l2]
- let y3 : Fin l1.length := ⟨ List.idxOf y1 l2, y2 ⟩
- apply List.get_mem l1 at y3
- rename_i y3 u
- use y3
- simp_all
-
-#check epiW
-
-
-theorem extWhole2 : forall (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(eq : l1.length = l2.length)(d1 : l1.Nodup)(d2 : l2.Nodup), (Finset.image (exten2 t1 t2 l1 l2 eq d1 d2) (listAttach l1)) = listAttach l2 := by
- intro t1 t2 i d1 d2 l1 l2 eq d1 d2
+theorem extWhole3 : forall (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(eq : l1.length = l2.length)(d1 : l1.Nodup)(d2 : l2.Nodup), (Finset.image (exten l1 l2) (l1.toFinset)) = l2.toFinset := by
+ intro t1 t2 inh dec1 dec2 l1 l2  eq d1 d2
  ext a
  constructor
  intro p
- have help3:= getAttach t2 l2 a.val a.property
+ rw[Finset.mem_image] at p
+ obtain ⟨ x, xh, xh2  ⟩ := p
+ simp at xh
+ simp
+ let y := (exten2 t1 t2 l1 l2 eq d1 d2 ⟨x , xh⟩).property
+ unfold exten2 at y
+ simp at y
+ rw [xh2] at y
  assumption
  intro p
- have help:= epiW t1 t2 l1 l2 eq d1 d2 a
- obtain ⟨ x, xh ⟩ := help
- have help2:= getAttach t1 l1 x.val x.property
- unfold Finset.image
+ simp at p
+ rw [Finset.mem_image]
+ let pold:= p
+ rw[← List.idxOf_lt_length_iff] at p
+ rw [← eq] at p
+ use l1[List.idxOf a l2]
+ constructor
  simp
- use x.val
- use x.property
+ unfold exten
+ simp_all
 
-#check List.nodup_cons
-#check List.Nodup.getElem_inj_iff
 
 theorem w : ∀ (n m : ℕ) (t : Type) [DecidableEq t][Inhabited t] (l : List t)(hi: n < l.length) (hj : m < l.length) ,l.Nodup → (n = m ↔  l[n] = l[m]) := by
  intro n m t d e l hi hj p ; symm; apply List.Nodup.getElem_inj_iff; assumption
-
 
 
 def listUnion {α : Type*} [DecidableEq α] (l : List (Finset α)) : Finset α :=
   l.foldr (· ∪ ·) ∅
 
 
-theorem foo3 : ∀ {α : Type*}[DecidableEq α](l : List (Finset α))( x : α), x ∈ listUnion l → ∃ e ∈ l, x ∈ e := by
+def listUnionSet {α : Type*} [DecidableEq α] (l : Finset (Finset α)) : Finset α :=
+  l.biUnion id
+
+
+
+theorem unionToExists : ∀ {α : Type*}[DecidableEq α](l : List (Finset α))( x : α), x ∈ listUnion l → ∃ e ∈ l, x ∈ e := by
  intro α d l x p; induction l; simp[listUnion] at p; simp[listUnion] at p; obtain h | h := p
  rename_i tail_ih; rename_i tail; rename_i head; use head; simp; assumption;  rename_i tail_ih; rename_i tail;
  rename_i head; simp[listUnion] at tail_ih; apply tail_ih at h; obtain ⟨ e, eh⟩ := h; use e; simp; tauto;
 
-#check Option.isSome_iff_exists
-#check List.findIdx?_isSome
-#check List.any_eq_true
+theorem unionToExists2 : ∀ {α : Type*}[DecidableEq α](l : List (Finset α))( x : α),  (∃ e ∈ l, x ∈ e) → x ∈ listUnion l:= by
+  intro t inst l x h ; obtain ⟨ e, eh, eh2 ⟩ := h; induction l; simp_all; rename_i tail_ih
+  rename_i tail; rename_i head; rw[List.mem_cons] at eh;obtain h | h := eh; unfold listUnion
+  simp; left; rw[h] at eh2; assumption; apply tail_ih at h; unfold listUnion; simp; right; unfold listUnion at h;assumption
 
-theorem  idxExists {α: Type*}(l : List (Finset α))(p : (Finset α) → Prop)[DecidablePred p] (h: ∃ e ∈ l, p e) : (List.findIdx? (fun b ↦ decide (p b)) l).isSome = true := by
+
+theorem  idxExists {α : Type*} (l : List (Finset α)) (p : (Finset α) → Prop) [DecidablePred p] (h : ∃ e ∈ l, p e) : (List.findIdx? (fun b ↦ decide (p b)) l).isSome = true := by
  rw[List.findIdx?_isSome]
  rw[List.any_eq_true]
  simp_all
 
-def getIndex {α: Type*}(l : List (Finset α))(p : (Finset α) → Prop)[DecidablePred p] (h: ∃ e ∈ l, p e) : ℕ :=
+def getIndex {α : Type*} (l : List (Finset α)) (p : (Finset α) → Prop) [DecidablePred p] (h : ∃ e ∈ l, p e) : ℕ :=
  (l.findIdx? p).get (idxExists l p h)
 
- #check getIndex
 
- structure plectum3 (t : Type*) [DecidableEq t] where
+structure weaver (t : Type*) [DecidableEq t] where
   domain : List t
   dup : domain.Nodup
-  plect : List (Finset { x : t // x ∈ domain})
+  plect : List (Finset t)
   disj : plect.Pairwise Disjoint
-  union : (listUnion plect) = listAttach domain
+  union : (listUnion plect) = domain.toFinset
 
 
-theorem Finset.disjoint_image_of_injective
-    {α β : Type*} [DecidableEq α] [DecidableEq β]
-    (f : α → β) (hf : Function.Injective f)
-    (s t : Finset α)
-    (h : Disjoint s t) :
-    Disjoint (s.image f) (t.image f) := by
-  rw [Finset.disjoint_left] at h ⊢
-  intro y hy1 hy2
-  obtain ⟨x1, hx1, rfl⟩ := Finset.mem_image.mp hy1
-  obtain ⟨x2, hx2, hfx⟩ := Finset.mem_image.mp hy2
-  apply h hx1
-  apply hf hfx ▸ hx2
+def indexW [DecidableEq t](w : weaver t): ℕ × ℕ := (w.domain.length, w.plect.length)
 
-#check List.Pairwise.imp_of_mem
-#check List.pairwise_cons
+-- Now for an example of a weaver over ℕ
 
-theorem pairwise_disjoint_image
-    {α β : Type*} [DecidableEq α] [DecidableEq β]
-    (f : α → β) (hf : Function.Injective f)
-    (l : List (Finset α))
-    (h : l.Pairwise Disjoint) :
-    (l.map (fun s => s.image f)).Pairwise Disjoint := by
-  induction l
-  simp_all
-  rw[List.pairwise_cons] at h
-  obtain ⟨h1, h2⟩ := h
-  rename_i tail_ih
-  apply tail_ih at h2
-  rename_i tail
-  rename_i head
-  have help : ∀ b ∈ tail, Disjoint (head.image f) (b.image f) := by
-     intro b j
-     apply Finset.disjoint_image_of_injective f hf head b
-     apply h1 b
-     assumption
-  -- have help2 := And.intro help h2
-  simp_all
+theorem test2 : ([1,2,3,4] : List ℕ).Nodup:= by
+  decide
+theorem test3 : ([{1,2}, {3,4}]: List (Finset ℕ)).Pairwise Disjoint:= by
+ decide
 
-#check pairwise_disjoint_image
-#check injW
+theorem test4 : ((listUnion ([{1,2}, {3,4}] : List (Finset ℕ)))  =
+ List.toFinset [1 , 2 , 3 ,4]) := by
+ decide
 
-theorem th4 :  ∀ (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2]
- (l1 : List t1) (l2 : List t2)(eq : l1.length = l2.length)(d1 : l1.Nodup)(d2 : l2.Nodup)
- (plect : List (Finset { x : t1 // x ∈ l1})) ( disj : plect.Pairwise Disjoint) ,
- (plect.map (fun s => s.image (exten2 t1 t2 l1 l2 eq d1 d2))).Pairwise Disjoint := by
-  intro t1 t2 _ _ _ l1 l2 eq d1 d2 h
-  apply pairwise_disjoint_image (exten2 t1 t2 l1 l2 eq d1 d2)
-  apply injW t1 t2 l1 l2 eq d1 d2
+def exampleWeaver : weaver ℕ := { domain:= [1,2,3,4], dup:= test2, plect:=[{1,2} , {3,4}], disj:= test3, union := test4}
+
+
+-- This function will be used to define composition
+
+def flat [Decidable t] (big : List (Finset (Finset ℕ))) : List (Finset ℕ) :=
+ big.map (fun b => listUnionSet b)
+
+
+
+def presharp2  [DecidableEq t] (w : weaver t) (x : _) (h : x ∈ w.domain) : ℕ :=
+  (getIndex w.plect (fun s => x  ∈ s)) (unionToExists w.plect  x (by apply getAttach2 t at h ;  rw [← w.union] at h; exact h))
+
+
+def sharp2 [DecidableEq t] (w : weaver t) : List ℕ :=
+(List.attach w.domain).map (fun s => presharp2 w s.val s.property)
+
+-- #eval sharp2 exampleWeaver [0,0,1,1]
+
+
+theorem th5 :  ∀ (t1 t2 : Type*) [Inhabited t2] [DecidableEq t1] [DecidableEq t2]
+ (l1 : List t1) (l2 : List t2)(_ : l1.length = l2.length)(_ : l1.Nodup)(_ : l2.Nodup)
+ (plect : List (Finset t1)) (_ : plect.Pairwise Disjoint)(_ : ∀ s ∈ plect, s ⊆ l1.toFinset) ,
+ (plect.map (fun s => s.image (exten l1 l2))).Pairwise Disjoint := by
+  intro t1 t2 inh dec1 dec2 l1 l2 eq nd1 nd2 plec disj sub
+  rw[List.pairwise_iff_forall_sublist]
+  intro a b hy
+  rw[List.sublist_map_iff] at hy
+  obtain ⟨ hy1, hy2 ⟩ := hy
+  obtain ⟨ h1, h2 ⟩ := hy2
+  symm at h2
+  rw[List.map_eq_cons_iff] at h2
+  simp at h2
+  let disjold := disj
+  rw[List.pairwise_iff_forall_sublist] at disj
+  obtain ⟨ w1, w ⟩ := h2
+  obtain ⟨ w2, v ⟩ := w
+  obtain ⟨ v1, v2 ⟩ := v
+  apply List.Pairwise.sublist h1 at disjold
+  rw[v1] at disjold
+  rw[List.pairwise_iff_forall_sublist] at disjold
+  have help : [w1, w2].Sublist [w1, w2]:= by
+   rfl
+  apply disjold at help
+  obtain ⟨ v3, v4 ⟩ := v2
+  have w_1 : w1 ∈  hy1 := by rw[v1]; simp
+  have w_2 : w2 ∈ hy1 := by rw[v1] ; simp
+  let h1old := h1
+  apply List.Sublist.mem w_1 at h1
+  apply List.Sublist.mem w_2 at h1old
+  let j1 := sub w1
+  let j2 := sub w2
+  apply j1 at h1
+  apply j2 at h1old
+  unfold Disjoint
+  simp
+  intro x o1 o2
+  by_cases k : x = ∅
+  exact k
+  have t : ¬x = ∅ → x≠ ∅ := by intro foo; assumption
+  apply t at k
+  rw[Finset.ne_empty_iff_nonempty] at k
+  obtain ⟨e⟩ := k
+  rename_i h
+  let e1:= Finset.mem_of_subset o1 h
+  let e2:= Finset.mem_of_subset o2 h
+  rw[← v3] at e1
+  rw[← v4] at e2
+  rw[Finset.mem_image] at e1
+  rw[Finset.mem_image] at e2
+  obtain ⟨ q, qh, qh2 ⟩ := e1
+  obtain ⟨ z, zh, zh3 ⟩ := e2
+  rw [← qh2] at zh3
+  let f1:= Finset.mem_of_subset h1 qh
+  let f2:= Finset.mem_of_subset h1old zh
+  simp at f1
+  simp at f2
+  apply ext1 t1 t2 l1 l2 eq z q nd1 nd2 ⟨ f2,f1⟩  at zh3
+  rw[zh3] at zh
+  unfold Disjoint at help
+  have m : {q} ⊆ w1 := by rw[Finset.subset_iff]; simp ; assumption
+  have m2 : {q} ⊆ w2 := by rw[Finset.subset_iff]; simp ; assumption
+  specialize help m
+  apply help at m2
+  simp at m2
 
 
 theorem image_list_union2
@@ -315,15 +265,23 @@ theorem image_list_union2
       apply Finset.image_union
 
 
-def shift [DecidableEq t1][DecidableEq t2][Inhabited t2](w : plectum3 t1)(l2 : List t2)(nd : l2.Nodup)(eq : w.domain.length = l2.length): plectum3 t2:=
-  {domain := l2, dup := nd, plect:= w.plect.map (fun s => s.image (exten2 t1 t2 w.domain l2 eq w.dup nd)), disj:= th4 t1 t2 w.domain l2 eq w.dup nd w.plect w.disj, union:= by have g:= w.union; rw[image_list_union2 (exten2 t1 t2 w.domain l2 eq w.dup nd) w.plect]; rw[w.union]; apply extWhole2 t1 t2 w.domain l2 eq w.dup nd        }
+theorem help_disj : ∀ [DecidableEq t] (L : List (Finset t))(s: Finset t)(h : s ∈ L), s ⊆ listUnion L:= by
+ intro dec L s h; rw[Finset.subset_iff]; intro x j; let g:= And.intro j h
+ have o: ∃ s ∈ L, x ∈ s:= by use s
+ let w:= unionToExists2 L x; apply w at o; assumption
 
-#check shift
+-- The most important operation on weavers
 
+def shift2 [DecidableEq t1][DecidableEq t2][Inhabited t2](w : weaver t1)
+(l2 : List t2)(nd : l2.Nodup)(eq : w.domain.length = l2.length): weaver t2:=
+ {domain := l2, dup := nd , plect := w.plect.map (fun s => Finset.image  (exten w.domain l2) s),
+  disj :=  th5 t1 t2 w.domain l2 eq w.dup nd w.plect w.disj (by let k:= help_disj w.plect; let k2:= w.union; rw[k2] at k; assumption)  ,  union := by have g := w.union;  rw[image_list_union2 (exten w.domain l2) w.plect]; rw[g]; apply extWhole3 t1 t2 w.domain l2 eq w.dup nd}
+
+-- We now have the basis for defining sharp, shift and composition
 
 inductive Term where
 | primitive : String -> Nat → Term
-| upsilon : plectum3 ℕ  -> Term -> Term
+| upsilon : weaver ℕ  -> Term -> Term
 | pi : List Nat -> Term -> List Term -> Term
 | and : Term -> Term -> Term
 | neg : Term -> Term
@@ -352,11 +310,6 @@ def valency (t : Term) : Option ℕ :=
                      | some n => if n ≥ 1 then some ( n - 1 ) else none
                      | _ => none)
 
-def foo:= Term.primitive "S" 3
-
-def goo:= Term.pi [2,2,0] foo [foo, foo, foo]
-
-#eval valency goo
 
 def NTLTerm := { t : Term //  (valency t).isSome }
 
@@ -364,4 +317,3 @@ def valency2 (t : NTLTerm) : ℕ :=  match (valency t.val) with
   | some n => n
   | _ => 0
 
-#check valency2
