@@ -1,4 +1,3 @@
-
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Finset.Union
 import Mathlib.Data.Finset.Pairwise
@@ -203,8 +202,78 @@ def sumW [DecidableEq t](w1 w2 :weaver t) (h : List.Disjoint w1.domain w2.domain
              apply help4 at help2; apply q at help1; apply help1 at help2; contradiction;
    union:= by  rw[concatUnion w1.plect w2.plect]; rw[w1.union]; rw[w2.union]; simp             }
 
-def SumWIndex [DecidableEq t](wlist : List (weaver t))(dis: (wlist.map (fun w => w.domain)).Pairwise Disjoint): weaver t:=
- wlist.foldr (sum     ) {domain:= [], dup:= (by simp), plect := [], disj:= (by simp), union:= (by trivial)}
+#check List.pairwise_iff_forall_sublist
+#check List.Pairwise.rel_head_tail
+#check List.Pairwise.sublist
+#check List.nodup_cons
+
+def EmptyWeaver [DecidableEq t]: weaver t := {domain:= [], dup:= (by simp), plect := [], disj:= (by simp), union:= (by trivial)}
+
+def indexConcat [DecidableEq t](w : List (List t)):= w.foldr  (fun a => fun b => a ++ b) []
+
+theorem foldDup [DecidableEq t] : ∀ (w : List (List t))(dup: ∀ s ∈ w, s.Nodup)(dis : w.Pairwise List.Disjoint), (indexConcat w).Nodup := by
+ intro w s h
+ induction w
+ unfold indexConcat
+ simp
+ rename_i inst head tail tail_ih
+ unfold indexConcat
+ simp
+ unfold indexConcat at tail_ih
+ let olds:= s
+ specialize s head
+ simp at s
+ have aux: ∀ x ∈ tail, x.Nodup:= (by intro x; intro l; have o: x ∈ head :: tail := (by simp; right; exact l); specialize olds x; apply olds at o; assumption); apply tail_ih at aux; rw[List.pairwise_cons] at h
+ obtain ⟨ h1, h2⟩ := h
+ apply aux at h2
+ have aux2 : List.Disjoint head (List.foldr (fun a b => a ++ b) [] tail):= (by simp_all;unfold List.Disjoint; intro a g1 g2; rw[List.foldr_append_eq_append] at g2; simp at g2; obtain ⟨ f1,f2, f3⟩ := g2; specialize h1 f1; apply h1 at f2;unfold List.Disjoint at f2; apply f2 at g1; apply g1 at f3; assumption)
+ -- have aux3 : ∀ s ∈ tail, s.Nodup := (by intro s h; have help : s ∈ head ::tail := (by simp; right; assumption); apply olds at help; assumption)
+ -- apply tail_ih at aux3
+ exact sumDup head (List.foldr (fun a b => a ++ b) [] tail) s h2 aux2
+
+theorem foldDisj [DecidableEq t] : ∀ (w : List (List (Finset t))) (dis : ∀ s ∈ w, s.Pairwise Disjoint)(coh: w.Pairwise (fun l1 l2 => ∀ x ∈ l1, ∀ y ∈ l2, Disjoint x y)), ( w.flatten).Pairwise Disjoint := by
+ intro w h1 h2
+ let z:= And.intro h1 h2
+ rw[←List.pairwise_flatten] at z
+ assumption
+
+theorem foldUnion [DecidableEq t] : ∀ (w : List (List (Finset t))),  listUnion  (w.flatten) = listUnion (w.map (fun a => listUnion a)) := by
+  intro w
+  ext x
+  constructor
+  intro h
+  apply unionToExists w.flatten at h
+  obtain ⟨ h1, h2, h3⟩ := h
+  let help:= unionToExists2 (List.map (fun a => listUnion a) w)
+  specialize help x
+  rw[List.mem_flatten] at h2
+  obtain ⟨ g1, g2, g3 ⟩ := h2
+  have help : (listUnion g1 ∈ List.map (fun a => listUnion a) w) ∧ x ∈ listUnion g1:= (by rw[List.mem_map]; constructor; use g1;  have go : ∃ f ∈ g1, x ∈ f:= (by use h1); apply unionToExists2 g1 x at go; assumption )
+  have help2 : ∃ h ∈ g1, x ∈ h:= (by use h1;)
+  apply unionToExists2 g1 x at help2
+  obtain ⟨ aux1, aux2 ⟩ := help
+  have help3 : ∃ h ∈ List.map (fun a => listUnion a) w, x ∈ h := (by use listUnion g1)
+  apply unionToExists2 (List.map (fun a => listUnion a) w ) x at help3
+  assumption
+  intro h
+  apply unionToExists (List.map (fun a => listUnion a) w) x at h
+  obtain ⟨e, eh, eh2⟩ := h
+  rw[List.mem_map] at eh
+  obtain ⟨ a, ah, ah2⟩ := eh
+  rw[← ah2] at eh2
+  apply unionToExists a x at eh2
+  obtain ⟨ f,fh,fh1⟩ := eh2
+  have help : ∃ a ∈ w, f ∈ a := (by use a)
+  rw[← List.mem_flatten] at help
+  have help2 : ∃ f ∈ w.flatten, x ∈ f := (by use f)
+  apply unionToExists2 w.flatten x at help2
+  assumption
+
+
+-- def SumWIndex [DecidableEq t](wlist : List (weaver t))(dis: (wlist.map (fun w => w.domain)).Pairwise List.Disjoint): weaver t:=
+
+
+
 
 
 #check List.pairwise_append
