@@ -1,3 +1,4 @@
+
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Finset.Union
 import Mathlib.Data.Finset.Pairwise
@@ -5,6 +6,7 @@ import Init.Data.ToString.Basic
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Finset.Lattice.Basic
 import Mathlib.Data.List.GetD
+import Mathlib.Data.Fin.Basic
 import Mathlib.Logic.Function.Basic
 
 -- These are just a few preliminary sketches relating to weaver theory and the definition of
@@ -135,7 +137,8 @@ theorem  idxExists {α : Type*} (l : List (Finset α)) (p : (Finset α) → Prop
  simp_all
 
 def getIndex {α : Type*} (l : List (Finset α)) (p : (Finset α) → Prop) [DecidablePred p] (h : ∃ e ∈ l, p e) : ℕ :=
- (l.findIdx? p).get (idxExists l p h)
+ (l.findIdx?   p).get (idxExists l p h)
+
 
 
 structure weaver (t : Type*) [DecidableEq t] where
@@ -145,9 +148,102 @@ structure weaver (t : Type*) [DecidableEq t] where
   disj : plect.Pairwise Disjoint
   union : (listUnion plect) = domain.toFinset
 
-structure weaver2 (t : Type*)[DecidableEq t] where
- weaver : weaver t
- nonempty: ∀ s ∈  weaver.plect, ¬s = ∅
+def weaverS (t : Type*) [DecidableEq t]:= {w : weaver t //  ∀ s ∈  w.plect, ¬s = ∅}
+
+
+theorem unionW [DecidableEq t] : ∀ (l : List t)(p : List (Finset t)), (listUnion p) = l.toFinset → ∀ s ∈ p, s ⊆ l.toFinset:= by
+ intro l p h s j
+ rw[Finset.subset_iff]
+ intro x g
+ let w := And.intro g j
+ have help: ∃ s ∈ p, x ∈ s:= by
+  use s
+ let help2:= (unionToExists2 p x) help
+ rw[h] at help2
+ assumption
+
+-- weaver sum
+
+
+theorem sumDup [DecidableEq t]: ∀(l1 l2 :List t) (nd1 : l1.Nodup) (nd2: l2.Nodup) (h : List.Disjoint l1 l2), (l1 ++ l2).Nodup:= by
+  intro l1 l2 nd1 nd2 h
+  rw[List.nodup_append]
+  constructor
+  assumption ; constructor; assumption ; unfold List.Disjoint at h;intro a ah b bh; intro; rename_i f; rw[f] at ah; specialize h ah; apply h at bh; assumption
+
+
+
+theorem concatUnion [DecidableEq t]: ∀ (p1 p2 : List (Finset t)), listUnion (p1 ++ p2) = listUnion p1 ∪ listUnion p2:= by
+ intro p1 p2
+ induction p1
+ simp
+ unfold listUnion
+ simp
+ rename_i inst head tail tail_h
+ rw [List.cons_append]
+ unfold listUnion
+ rw [List.foldr_cons]
+ unfold listUnion at tail_h
+ rw [tail_h]
+ simp
+
+
+
+
+def sumW [DecidableEq t](w1 w2 :weaver t) (h : List.Disjoint w1.domain w2.domain) : weaver t :=
+  {domain := w1.domain ++ w2.domain, dup := sumDup w1.domain w2.domain w1.dup w2.dup h, plect:= w1.plect ++ w2.plect
+   disj:= by rw[List.pairwise_append]; constructor; exact w1.disj; constructor; exact w2.disj
+             intro d dh e eh ;let help1 := unionW w1.domain w1.plect w1.union; let help2:= unionW w2.domain w2.plect w2.union;specialize help1 d
+             specialize help2 e; specialize help1 dh; specialize help2 eh
+             unfold Disjoint; intro x h1 h2; simp; apply Finset.Subset.trans h1 at help1
+             apply Finset.Subset.trans h2 at help2;unfold List.Disjoint at h; by_cases o : x = ∅
+             assumption; simp at o; rcases o with ⟨ z⟩ ; rename_i h; rw[Finset.subset_iff] at help1 ; rw[Finset.subset_iff] at help2
+             specialize help1 h; specialize help2 h; rename_i q; have help3 : z ∈ w1.domain.toFinset → z ∈ w1.domain:= by simp
+             apply help3 at help1; have help4 : z ∈ w2.domain.toFinset → z ∈ w2.domain:= by simp
+             apply help4 at help2; apply q at help1; apply help1 at help2; contradiction;
+   union:= by  rw[concatUnion w1.plect w2.plect]; rw[w1.union]; rw[w2.union]; simp             }
+
+def SumWIndex [DecidableEq t](wlist : List (weaver t))(dis: (wlist.map (fun w => w.domain)).Pairwise Disjoint): weaver t:=
+ wlist.foldr (sum     ) {domain:= [], dup:= (by simp), plect := [], disj:= (by simp), union:= (by trivial)}
+
+
+#check List.pairwise_append
+#check List.pairwise_iff_get
+#check List.mem_toFinset
+#check List.mem_map
+-- weaver restriction
+
+def restricW  [DecidableEq t](w : weaver t)( s : List t)(h : s.Sublist w.domain ): weaver t:=
+ {domain := s,  dup := by let g:= w.dup ; exact h.nodup w.dup, plect := w.plect.map (fun x => x ∩ s.toFinset)
+  disj:= by  let help:= w.disj
+             have aux: ∀ a b, Disjoint a b → Disjoint (a ∩ s.toFinset) (b ∩ s.toFinset):=
+             by intro a b h; have ob1: a ∩ s.toFinset ⊆ a:= by simp
+                have ob2: b ∩ s.toFinset ⊆ b:= by simp
+                let aux1:= h.mono_left ob1
+                let aux2:= aux1.mono_right ob2
+                assumption
+             rw[List.pairwise_map]
+             rw[List.pairwise_iff_get]
+             rw[List.pairwise_iff_get] at help
+             intro i j c
+             specialize help i
+             specialize help j
+             apply help at c
+             specialize aux (w.plect.get i)
+             specialize aux (w.plect.get j)
+             apply aux at c
+             assumption , union:= by let help:= w.union; have aux:= congrArg (fun x => x ∩ s.toFinset) help;  have help2: s.toFinset ⊆ w.domain.toFinset:= by intro x xh; rw[List.mem_toFinset] at xh; let a2:= h.mem xh; rw[← List.mem_toFinset] at a2; assumption
+                                     have aux2 : w.domain.toFinset ∩ s.toFinset = s.toFinset:= by rw[← Finset.inter_eq_right] at help2; assumption
+                                     nth_rewrite 1 [← aux2]; simp_all; ext x; constructor
+                                     intro j; let help3:= unionToExists (List.map (fun x => x ∩ s.toFinset) w.plect); apply help3  at j; obtain ⟨ e, eh⟩ := j; rw[List.mem_map] at eh
+                                     obtain ⟨q, xh⟩ := eh; obtain ⟨r, rh1,rh2⟩ := q;rw[← rh2] at xh;simp at xh; obtain ⟨xh1, xh2⟩ := xh
+                                     simp_all;intro j;   let help4 := unionToExists2 (List.map (fun x => x ∩ s.toFinset) w.plect); specialize help4 x; let help5:= help2 j; rw[←help] at help5; let help6:= unionToExists w.plect; specialize help6 x
+                                     apply help6 at help5; obtain ⟨e, eh1, eh2⟩ := help5; let help7 := Finset.mem_inter.mpr ⟨ eh2,j⟩
+                                     have help8 : ∃ f ∈ List.map (fun a => a ∩ s.toFinset) w.plect, x ∈ f:= by have help9: (e ∩ s.toFinset) ∈ List.map (fun a => a ∩ s.toFinset) w.plect ∧  x ∈ (e ∩ s.toFinset):= by  constructor; rw[List.mem_map]; use e; exact help7;
+                                                                                                               use (e ∩ s.toFinset);
+                                     apply help4 at help8; exact help8;   }
+
+
 
 
 def indexW [DecidableEq t](w : weaver t): ℕ × ℕ := (w.domain.length, w.plect.length)
@@ -192,6 +288,7 @@ theorem dupList [DecidableEq t]: ∀ (l : List (Finset t)), (∀ s ∈ l, ¬s = 
  rw[← List.nodup_iff_pairwise_ne]
  assumption
 
+
 -- Now for an example of a weaver over ℕ
 
 theorem test2 : ([1,2,3,4] : List ℕ).Nodup:= by
@@ -208,7 +305,7 @@ def exampleWeaver : weaver ℕ := { domain:= [1,2,3,4], dup:= test2, plect:=[{1,
 
 -- This function will be used to define composition
 
-def flat [Decidable t] (big : List (Finset (Finset ℕ))) : List (Finset ℕ) :=
+def flat [DecidableEq t] (big : List (Finset (Finset t))) : List (Finset t) :=
  big.map (fun b => listUnionSet b)
 
 
@@ -219,6 +316,20 @@ def presharp2  [DecidableEq t] (w : weaver t) (x : _) (h : x ∈ w.domain) : ℕ
 
 def sharp2 [DecidableEq t] (w : weaver t) : List ℕ :=
 (List.attach w.domain).map (fun s => presharp2 w s.val s.property)
+
+def sharp2L [DecidableEq t][Inhabited t] (w : weaver t)(s : List t)(h : s.length = w.plect.length):=
+ (sharp2 w).map (fun n => s.getD n default)
+
+-- prove that (sharp2 w).length = w.domain.length List.length_map is used
+
+theorem sharpLength [DecidableEq t] :  ∀ (w : weaver t), (sharp2 w).length = w.domain.length:= by
+  intro w
+  unfold sharp2
+  rw[List.length_map]
+  simp
+
+
+
 
 -- #eval sharp2 exampleWeaver [0,0,1,1]
 
@@ -321,6 +432,239 @@ def shift2 [DecidableEq t1][DecidableEq t2][Inhabited t2](w : weaver t1)
  {domain := l2, dup := nd , plect := w.plect.map (fun s => Finset.image  (exten w.domain l2) s),
   disj :=  th5 t1 t2 w.domain l2 eq w.dup nd w.plect w.disj (by let k:= help_disj w.plect; let k2:= w.union; rw[k2] at k; assumption)  ,  union := by have g := w.union;  rw[image_list_union2 (exten w.domain l2) w.plect]; rw[g]; apply extWhole3 t1 t2 w.domain l2 eq w.dup nd}
 
+theorem pair_sublist_of_mem
+    {α : Type*} [DecidableEq α]
+    (L : List α) (a b : α)
+    (ha : a ∈ L) (hb : b ∈ L) (hab : a ≠ b) :
+    [a, b].Sublist L ∨ [b, a].Sublist L := by
+  induction L
+  simp at ha
+  rename_i inst head tail tail_h
+  by_cases k : a = head
+  subst a
+  by_cases k2: head ∈ tail
+  apply tail_h at k2
+  rw[List.mem_cons] at hb
+  obtain hb | hb  := hb
+  simp_all
+  apply k2 at hb
+  obtain hb | hb := hb
+  left
+  apply List.Sublist.cons head
+  assumption
+  right
+  apply List.Sublist.cons head
+  assumption
+  rw[List.mem_cons] at hb
+  obtain hb | hb := hb
+  simp_all
+  have aux: [b].Sublist tail := by simp; assumption
+  left
+  apply List.Sublist.cons_cons  head
+  assumption
+  rw[List.mem_cons] at ha
+  obtain ha | ha := ha
+  simp_all
+  let haold :=  ha
+  apply tail_h at ha
+  rw[List.mem_cons] at hb
+  obtain hb | hb := hb
+  have aux: [a].Sublist tail := by simp; assumption
+  right
+  rw[hb]
+  let aux2:= List.Sublist.cons_cons head aux
+  assumption
+  apply ha at hb
+  obtain hb | hb := hb
+  left
+  apply List.Sublist.cons head
+  assumption
+  right
+  apply List.Sublist.cons head
+  assumption
+
+theorem th6 [DecidableEq t] : ∀ (L : List (Finset t)),(∀ e ∈ L, ¬ e = ∅) ∧ L.Pairwise Disjoint → L.Nodup:= by
+ intro L
+ intro g
+ obtain ⟨ h1, h⟩ := g
+ induction L
+ simp_all
+ rename_i inst head tail tail_ih
+ rw [List.pairwise_cons] at h
+ obtain ⟨h1, h2⟩ := h
+ rw[List.nodup_cons]
+ constructor
+ intro k
+ specialize h1 head
+ apply h1 at k
+ simp_all
+ rename_i g1
+ simp at g1
+ simp at tail_ih
+ obtain ⟨ g2, g3 ⟩ := g1
+ apply tail_ih at g3
+ apply g3 at h2
+ assumption
+
+#check List.length_map
+#check List.Sublist.cons
+#check List.Sublist.cons₂
+#check List.Sublist.subset
+
+theorem th7 [DecidableEq t] : ∀ (L : List (Finset t))(M : List (Finset (Finset t)))
+ (coh : listUnion M = L.toFinset) (nd1 : L.Pairwise Disjoint)(nd2 : M.Pairwise Disjoint)
+(ne1 : ∀ s ∈ L, s.Nonempty)(ne2 : ∀ s ∈ M, s.Nonempty), (flat M).Pairwise Disjoint := by
+  intro L M coh nd1 nd2 ne1 ne2
+  unfold flat
+  unfold Disjoint
+  simp
+  rw[List.pairwise_iff_forall_sublist]
+  intro a b
+  intro h
+  intro x
+  intro h2
+  intro h3
+  by_cases k : x = ∅
+  assumption
+  simp at k
+  rename_i b
+  rcases k with ⟨a⟩ ; rename_i l
+  rename_i c
+  let aux1:= h2 l
+  let aux2:= h3 l
+  rw[List.pairwise_iff_forall_sublist] at nd2
+  rw[List.pairwise_iff_forall_sublist] at nd1
+  rw[List.sublist_map_iff] at h
+  obtain ⟨ l, lh1, lh2⟩ := h
+  rename_i o p
+  symm at lh2
+  rw[List.map_eq_cons_iff] at lh2
+  obtain ⟨w, wh⟩ := lh2
+  obtain ⟨ l, lh ⟩:= wh
+  rename_i g
+  obtain ⟨ lh1, lh2, lh3⟩ := lh
+  rw[List.map_eq_cons_iff] at lh3
+  obtain ⟨ v, vh⟩ := lh3
+  rename_i gh1
+  obtain ⟨ vh1, vh2, vh3, vh4⟩ := vh
+  simp at vh4
+  rw[vh4] at vh2
+  rw[vh2] at lh1
+  rw[lh1] at gh1
+  let sub := gh1
+  apply nd2 at gh1
+  have help2 : ∀ w ∈ M, w ⊆ listUnion M := by intro w ; intro hyp; intro f; intro fh; let help3:= unionToExists2 M; specialize help3 f; let goo : ∃ w ∈ M, f ∈ w:= ⟨w, hyp, fh⟩; apply help3 at goo; assumption
+  rw [coh] at help2
+  rw [← vh3] at aux2
+  rw [← lh2] at aux1
+  unfold listUnionSet at aux1
+  rw[Finset.mem_biUnion] at aux1
+  unfold listUnionSet at aux2
+  rw[Finset.mem_biUnion] at aux2
+  simp at aux1
+  simp at aux2
+  obtain ⟨ wit1, wit11, wit12⟩ := aux1
+  obtain ⟨ wit2, wit21, wit22⟩ := aux2
+  by_cases s: wit1 = wit2
+  rw[← s] at wit21
+  unfold Disjoint at gh1
+  obtain woo1 : {wit1} ⊆ w := by simp_all
+  obtain woo2 : {wit1} ⊆ v := by simp_all
+  let woo3:= gh1 woo1 woo2
+  simp at woo3
+  apply List.mem_of_cons_sublist at sub
+  rename_i gh2
+  apply List.Sublist.tail at gh2
+  simp at gh2
+  let hoo:= List.tail_sublist M
+  let hoo2:=  List.Sublist.mem gh2 hoo
+  apply help2 at sub
+  apply help2 at hoo2
+  let hoo3:= sub wit11
+  let hoo4:= hoo2 wit21
+  rw[List.mem_toFinset] at hoo3
+  rw[List.mem_toFinset] at hoo4
+  have important: [wit1,wit2].Sublist L ∨ [wit2,wit1].Sublist L:= by let hoo5:= pair_sublist_of_mem L wit1 wit2 hoo3 hoo4 s;assumption
+  obtain important | important := important
+  apply nd1 at important
+  unfold Disjoint at important
+  have f1 : ({a}: Finset t) ⊆ wit1 := by simp_all
+  have f2 : ({a} :Finset t) ⊆ wit2 := by simp_all
+  apply important at  f1
+  apply f1 at f2
+  simp at f2
+  apply nd1 at important
+  unfold Disjoint at important
+  have f1 : ({a}: Finset t) ⊆ wit1 := by simp_all
+  have f2 : ({a} :Finset t) ⊆ wit2 := by simp_all
+  apply important at  f2
+  apply f2 at f1
+  simp at f1
+
+
+theorem th8 [DecidableEq t] : ∀ (L : List (Finset t))(M : List (Finset (Finset t)))( l : List t)
+ (coh1 : listUnion M = L.toFinset)(coh2: listUnion L = l.toFinset) (nd1 : L.Pairwise Disjoint)(nd2 : M.Pairwise Disjoint)
+(ne1 : ∀ s ∈ L, s.Nonempty)(ne2 : ∀ s ∈ M, s.Nonempty), listUnion (flat M) = l.toFinset := by
+  intro  L M l coh1 coh2 nd1 nd2 ne1 ne2
+  ext x
+  constructor
+  intro h
+  apply unionToExists (flat M) x at h
+  obtain ⟨ y, yh1, yh2 ⟩ := h
+  unfold flat at yh1
+  rw[List.mem_map] at yh1
+  obtain ⟨ z,zh1,zh2 ⟩ := yh1
+  rw[← zh2] at yh2
+  unfold listUnionSet at yh2
+  rw[Finset.mem_biUnion] at yh2
+  simp at yh2
+  obtain ⟨a, ah1, ah2⟩ := yh2
+  have aux1: ∃ z ∈ M, a ∈ z := by use z
+  apply unionToExists2 M a at aux1
+  rw[coh1] at aux1
+  have aux2: a ∈ L := by rw[List.mem_toFinset] at aux1; assumption
+  have aux3: ∃ a ∈ L, x ∈ a := by use a
+  apply unionToExists2 L x at aux3
+  rw[coh2] at aux3
+  assumption
+  intro h
+  rw[← coh2] at h
+  apply unionToExists L x at h
+  obtain ⟨y, yh1, yh2⟩ := h
+  rw[← List.mem_toFinset] at yh1
+  rw[← coh1] at yh1
+  apply unionToExists M y at yh1
+  obtain ⟨z, zh1, zh2⟩ := yh1
+  have aux4: ∃ y ∈ z, x ∈ y := by use y
+  rw[← Finset.mem_biUnion] at aux4
+  obtain aux5: x ∈ listUnionSet z := by exact aux4
+  have aux6 : ∃ w ∈ (flat M), x ∈ w := by unfold flat; use listUnionSet z; constructor; rw[List.mem_map]; use z;  assumption
+  apply unionToExists2 (flat M) x at aux6
+  assumption
+
+-- now we can finally define the composition of weavers
+
+def compW [DecidableEq t1][DecidableEq t2][Inhabited t2](w1 : weaverS t1)(w2 :weaverS t2)(const: w2.val.domain.length = w1.val.plect.length): weaver t1 :=
+ let precomp:= shift2   w2.val w1.val.plect (th6 w1.val.plect ⟨ w1.property, w1.val.disj  ⟩ ) const
+
+{domain := w1.val.domain, dup:= w1.val.dup,
+   plect := flat precomp.plect,
+   disj:= th7  w1.val.plect  precomp.plect precomp.union w1.val.disj precomp.disj (by let aux:= w1.property;simp at aux; assumption) (by  intro s;intro h; unfold precomp at h; unfold shift2 at h; simp at h; obtain ⟨ a, ah, ah2⟩ := h ; let aux1:= w2.property; specialize aux1 a; apply aux1 at ah; rw[← ah2];rw[Finset.image_nonempty]; simp_all),
+   union:= th8  precomp.domain  precomp.plect w1.val.domain precomp.union w1.val.union w1.val.disj precomp.disj (by let aux:= w1.property; simp at aux; assumption) (by intro s; intro h;unfold precomp at h; unfold shift2 at h; simp at h;  obtain ⟨ a, ah, ah2⟩  := h; let aux1:= w2.property; specialize aux1 a; apply aux1 at ah; rw[← ah2]; rw[Finset.image_nonempty]; simp_all)}
+
+#check compW
+
+-- division of sequences
+
+def divisionS [DecidableEq t] (L : List t) (s : List ℕ) (h : s.sum = L.length):=
+  match s with
+     | s0 :: st => (L.take s0) :: (divisionS (L.drop s0) st
+      (by rename_i dec g ; rw[List.length_drop]; rw[← g]; rw[g]; rw[← h]; simp))
+     | [] => [L]
+
+#eval divisionS [1,2,3,4,5] [3,2] (by decide)
+
+
 
 #check Finset.Nonempty.image
 
@@ -363,4 +707,3 @@ def NTLTerm := { t : Term //  (valency t).isSome }
 def valency2 (t : NTLTerm) : ℕ :=  match (valency t.val) with
   | some n => n
   | _ => 0
-
