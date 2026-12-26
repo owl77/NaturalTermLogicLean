@@ -12,7 +12,7 @@ import Mathlib.Logic.Function.Basic
 -- NTL terms. The goal is to formalize and check the paper
 -- Natural Term Logic https://arxiv.org/abs/2401.01668 by Clarence Lewis Protin (2026)
 
-/-! # MyModule -/
+/-! # Weaver -/
 
 
 def extend {n m : Nat} (f : Fin n → Fin m) (default : Nat) : Nat → Nat :=
@@ -269,9 +269,84 @@ theorem foldUnion [DecidableEq t] : ∀ (w : List (List (Finset t))),  listUnion
   apply unionToExists2 w.flatten x at help2
   assumption
 
+theorem concatSing [DecidableEq t] : ∀ {L : List (List t)}{a :List t}{b :t}, a ∈ L → b ∈ a →  b ∈ indexConcat L := by
+   intro L a b h1 h2
+   unfold indexConcat
+   induction L
+   simp
+   contradiction
+   rename_i head tail tail_h
+   rw[List.foldr_cons]
+   simp_all
+   obtain h1 | h1 := h1
+   rw[h1] at h2
+   left
+   assumption
+   apply tail_h at h1
+   right
+   assumption
 
--- def SumWIndex [DecidableEq t](wlist : List (weaver t))(dis: (wlist.map (fun w => w.domain)).Pairwise List.Disjoint): weaver t:=
+#check concatSing
 
+theorem concatSing2 [DecidableEq t] : ∀ {L : List (List t)}{b :t}, b ∈ indexConcat L → ∃ a ∈ L, b ∈ a := by
+  intro L b h
+  induction L
+  simp_all
+  contradiction
+  rename_i head tail tail_h
+  unfold indexConcat at h
+  rw[List.foldr_cons] at h
+  simp_all
+  obtain h | h := h
+  left ; assumption
+  unfold indexConcat at tail_h
+  apply tail_h at h
+  obtain ⟨a,ah, ah2⟩ := h
+  right
+  use a
+
+
+def SumWIndex [DecidableEq t](wlist : List (weaver t))(dis: (wlist.map (fun w => w.domain)).Pairwise List.Disjoint): weaver t:=
+let doms := wlist.map (fun w => w.domain)
+let pl := wlist.map (fun a => a.plect)
+{domain := indexConcat doms, dup:= foldDup doms (by intro s h; rw[List.mem_map] at h; obtain ⟨ v,vh,vh1⟩ := h; let help:= v.dup;rw[vh1] at help; assumption) dis, plect:= pl.flatten,
+ disj:= foldDisj pl (by intro s h; rw[List.mem_map] at h; obtain ⟨ v,vh1,vh2⟩ := h;let help:= v.disj; rw[vh2] at help; assumption)
+  (by rw[List.pairwise_iff_forall_sublist]; intro a b h; let plU := pl.map (fun w => listUnion w);let domsS := doms.map (fun d => d.toFinset); apply List.Sublist.map (fun x => listUnion x) at h
+      have help: List.Pairwise Disjoint (List.map (fun w => w.domain.toFinset) wlist):= (by rw[List.pairwise_map];rw[List.pairwise_iff_forall_sublist]; intro a b h; apply List.Sublist.map (fun x => x.domain) at h; let help2:= List.Pairwise.sublist h dis;simp at help2; unfold List.Disjoint at help2;unfold Disjoint; intro x; intro j1; intro j2; simp; by_cases d : x= ∅; assumption; simp at d; obtain ⟨u⟩ := d; rename_i o; let o2:= o;apply j1 at o; apply j2 at o2; have aux1: u ∈ a.domain := (by simp_all); have aux2: u ∈ b.domain := (by simp_all); apply help2 at aux1; apply aux1 at aux2; contradiction)
+      intro x hx y hy
+      have help2 : List.map (fun x => listUnion x.plect) wlist = List.map (fun x => x.domain.toFinset) wlist := (by simp_all; intro z zh ; apply z.union)
+      have help3 : List.map (fun w => listUnion w) pl = List.map (fun w => listUnion w.plect) wlist := (by unfold pl;simp_all)
+      rw[help3] at h;
+      rw[help2] at h
+      simp at h
+      let help4:= List.Pairwise.sublist h help
+      simp at help4
+      unfold Disjoint
+      intro x1 x1h x1h2
+      simp_all
+      by_cases c : x1 = ∅
+      assumption
+      simp at c
+      obtain ⟨ aa ⟩ := c
+      rename_i hh
+      let hh2 := hh
+      let aax:= x1h hh;
+      let aay := x1h2 hh
+      have aux1: ∃ x ∈ a, aa ∈ x := (by use x)
+      have aux2: ∃ y ∈ b, aa ∈ y := (by use y)
+      apply unionToExists2 at aux1
+      apply unionToExists2 at aux2
+      unfold Disjoint at help4
+      have aux3 : {aa} ⊆ listUnion a := (by simp_all)
+      have aux4 : {aa} ⊆ listUnion b := (by simp_all)
+      apply help4 at aux3
+      apply aux3 at aux4
+      simp at aux4 ),
+      union:= (by unfold pl doms; ext x; constructor; intro h;  simp_all; apply unionToExists at h; obtain ⟨e, eh1,eh2⟩ := h; rw[List.mem_flatten] at eh1; obtain ⟨ l, lh1,lh2⟩ := eh1; simp at lh1; obtain ⟨a, ah1,ah2⟩ := lh1; have aux1 : ∃ e ∈ l, x ∈ e := (by use e);apply unionToExists2 at aux1;rw[← ah2] at aux1; rw[a.union] at aux1; have aux2: x ∈ a.domain := (by simp_all);
+                  have help: a.domain ∈ List.map (fun w => w.domain) wlist := (by rw[List.mem_map]; use a);apply concatSing help aux2;
+                  intro h; simp_all ; apply unionToExists2; simp; apply concatSing2 at h; obtain ⟨a, ah1,ah2⟩ := h; simp_all; obtain ⟨e, eh1,eh2⟩ := ah1;
+                  let aux := e.union; rw[← eh2] at ah2; have aux2: x ∈ e.domain.toFinset := (by simp_all); rw[← aux] at aux2;apply unionToExists at aux2;
+                  obtain ⟨ e1, e1h, e1h2⟩ := aux2; use e1; constructor; use e; assumption)}
 
 
 
@@ -396,9 +471,6 @@ theorem sharpLength [DecidableEq t] :  ∀ (w : weaver t), (sharp2 w).length = w
   unfold sharp2
   rw[List.length_map]
   simp
-
-
-
 
 -- #eval sharp2 exampleWeaver [0,0,1,1]
 
@@ -725,13 +797,28 @@ def compW [DecidableEq t1][DecidableEq t2][Inhabited t2](w1 : weaverS t1)(w2 :we
 
 -- division of sequences
 
-def divisionS [DecidableEq t] (L : List t) (s : List ℕ) (h : s.sum = L.length):=
+def divisionS [DecidableEq t] (L : List t) (s : List ℕ) (h : s.sum = L.length) : List (List t) :=
   match s with
      | s0 :: st => (L.take s0) :: (divisionS (L.drop s0) st
-      (by rename_i dec g ; rw[List.length_drop]; rw[← g]; rw[g]; rw[← h]; simp))
-     | [] => [L]
+      (by  rw[List.length_drop]; rw[← h]; simp))
+     | [] => [[]]
+
+
+#check divisionS
 
 #eval divisionS [1,2,3,4,5] [3,2] (by decide)
+
+theorem divRange [DecidableEq t]: ∀ (L : List t)(s : List ℕ )(h : s.sum = L.length)( h2: divisionS L s h ≠ []), (List.head (divisionS L s h) h2).Sublist L := by
+ intro L s h h2
+ induction s
+ unfold divisionS
+ simp
+ rename_i head tail tail_ih
+ unfold divisionS
+ simp
+ apply List.take_sublist
+
+-- Need to prove that if L.Nodup then (divisionS L s h).Pairwise Disjoint so we can decompose weavers according to order partitions
 
 
 
@@ -776,3 +863,4 @@ def NTLTerm := { t : Term //  (valency t).isSome }
 def valency2 (t : NTLTerm) : ℕ :=  match (valency t.val) with
   | some n => n
   | _ => 0
+
