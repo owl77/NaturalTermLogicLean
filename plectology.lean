@@ -357,7 +357,7 @@ let pl := wlist.map (fun a => a.plect)
 #check List.mem_map
 -- weaver restriction
 
-def restricW  [DecidableEq t](w : weaver t)( s : List t)(h : s.Sublist w.domain ): weaver t:=
+def restrictW  [DecidableEq t](w : weaver t)( s : List t)(h : s.Sublist w.domain ): weaver t:=
  {domain := s,  dup := by let g:= w.dup ; exact h.nodup w.dup, plect := w.plect.map (fun x => x ∩ s.toFinset)
   disj:= by  let help:= w.disj
              have aux: ∀ a b, Disjoint a b → Disjoint (a ∩ s.toFinset) (b ∩ s.toFinset):=
@@ -388,7 +388,7 @@ def restricW  [DecidableEq t](w : weaver t)( s : List t)(h : s.Sublist w.domain 
                                      apply help4 at help8; exact help8;   }
 
 
-
+#check restrictW
 
 def indexW [DecidableEq t](w : weaver t): ℕ × ℕ := (w.domain.length, w.plect.length)
 
@@ -819,12 +819,118 @@ theorem divRange [DecidableEq t]: ∀ (L : List t)(s : List ℕ )(h : s.sum = L.
  apply List.take_sublist
 
 -- Need to prove that if L.Nodup then (divisionS L s h).Pairwise Disjoint so we can decompose weavers according to order partitions
+theorem divRange2 [DecidableEq t] : ∀ (s : List ℕ) (L : List t)(h : s.sum = L.length),∀ u ∈ divisionS L s h, u.Sublist L:= by
+ intro s
+ induction  s
+ intro L h u h2
+ simp at h
+ simp[divisionS] at h2
+ simp_all
+ rename_i head tail tail_ih
+ intro L h u h2
+ simp[divisionS] at h2
+ obtain h2 | h2 := h2
+ rw[h2]
+ exact List.take_sublist head L
+ specialize tail_ih (List.drop head L)
+ rw[List.sum_cons] at h
+ have help: L = L.take head ++ L.drop head:= (by rw[List.take_append_drop] )
+ rw[help] at h
+ rw[List.length_append] at h
+ nth_rewrite 1  [List.length_take_of_le] at h
+ have help2 : tail.sum = (List.drop head L).length := (by omega)
+ specialize tail_ih help2
+ apply tail_ih at h2
+ let help3:= List.drop_sublist head L
+ exact List.Sublist.trans h2 help3
+ rename_i h3
+ simp at h3
+ omega
+
+theorem divRange3 [DecidableEq t] :∀ (s : List ℕ) (L : List t)(h : s.sum = L.length)(nd : L.Nodup), (divisionS L s h).Pairwise List.Disjoint := by
+  intro s
+  induction s
+  simp [divisionS]
+  rename_i head tail tail_ih
+  intro L h
+  simp[divisionS]
+  intro nd
+  constructor
+  intro a'
+  intro ah'
+  apply divRange2 at ah'
+  simp[List.Disjoint]
+  intro a
+  intro ah
+  intro c
+  apply ah'.subset at c
+  have help: List.Disjoint (List.take head L) (List.drop head L):= (by exact List.disjoint_take_drop nd (by rfl))
+  unfold List.Disjoint at help
+  apply help at ah
+  apply ah at c
+  assumption
+  rw[List.sum_cons] at h
+  specialize tail_ih (List.drop head L)
+  have help2: L = L.take head ++ L.drop head:= (by rw[List.take_append_drop] )
+  rw[help2] at h
+  rw[List.length_append] at h
+  nth_rewrite 1  [List.length_take_of_le] at h
+  have help3 : tail.sum = (List.drop head L).length := (by omega)
+  apply tail_ih at help3
+  let help4:= List.drop_sublist head L
+  apply List.Nodup.sublist help4 at nd
+  apply help3 at nd
+  assumption
+  rename_i g
+  simp at g
+  omega
 
 
+ -- #check Finset.Nonempty.image
 
-#check Finset.Nonempty.image
+-- We can now define the decomposition of a weaver relative to an order partition
 
--- We now have the basis for defining sharp, shift and composition
+#check SumWIndex
+
+
+def RestrictWIndex [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t)(d : w.domain = L)(s : List ℕ)(h : s.sum = L.length) : List (weaver t):=
+ let P := (divisionS L s h).attach
+ P.map (fun u => restrictW w u.val (by let aux:= divRange2 s L h u.val u.property;rw[d];assumption ))
+
+
+def RestrictWSum  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaver t:=
+ let WL := RestrictWIndex L nd w d s h
+ SumWIndex WL (by let aux:= divRange3 s L h nd;unfold WL;simp[RestrictWIndex];simp[restrictW];assumption)
+
+theorem nodup_map_singleton {L : List α} (h : L.Nodup) :
+    (L.map fun x => ({x} : Finset α)).Pairwise Disjoint := by
+  induction L with
+  | nil =>
+      simp
+  | cons a L ih =>
+      simp only [List.nodup_cons] at h
+      rcases h with ⟨ha, hL⟩
+      simp only [List.map_cons, List.pairwise_cons]
+      constructor
+      · intro b hb
+        simp only [Finset.disjoint_singleton_left]
+        simp at hb
+        obtain ⟨f, fh⟩ := hb
+        intro
+        rename_i t
+        obtain ⟨ fh1,fh2⟩ := fh
+        rw[← fh2] at t;
+        simp at t
+        rw[t] at ha
+        contradiction
+        -- Ne.symm (ha b hb)
+      · exact ih hL
+
+
+def IdWeaver [DecidableEq t] (L: List t )( nd : L.Nodup) : weaver t:=
+ {domain := L, dup := nd, plect:= L.map (fun x => {x}), disj:= (by exact nodup_map_singleton nd ),  union:= (by )}
+
+
 
 inductive Term where
 | primitive : String -> Nat → Term
@@ -863,4 +969,3 @@ def NTLTerm := { t : Term //  (valency t).isSome }
 def valency2 (t : NTLTerm) : ℕ :=  match (valency t.val) with
   | some n => n
   | _ => 0
-
