@@ -8,7 +8,8 @@ import Mathlib.Data.List.GetD
 import Mathlib.Data.Fin.Basic
 import Mathlib.Logic.Function.Basic
 
--- This module contains all the basic concepts of weaver theory, except for the decomposition theorem. The goal is to formalize and check the paper
+-- This module contains the basic definitions of weaver theory except for the decomposition theorem.
+-- The goal is to formalize and check the paper
 -- Natural Term Logic https://arxiv.org/abs/2401.01668 by Clarence Lewis Protin (2026)
 
 /-! # Weaver -/
@@ -936,6 +937,7 @@ def IdWeaver [DecidableEq t] (L: List t )( nd : L.Nodup) : weaver t:=
   union:= (by ext x; constructor; intro h; apply unionToExists (List.map (fun x => {x}) L) x at h; obtain ⟨a,ah,ah2⟩ := h; simp at ah; obtain ⟨b, bh,bh2⟩ := ah;  rw[← bh2] at ah2; simp at ah2; rw[← ah2] at bh;
               rw[← List.mem_toFinset] at bh;assumption;intro h ;apply unionToExists2 (List.map (fun x => {x}) L) x; have help : x ∈ ({x} : Finset t) := (by simp;);use {x}; simp; rw[← List.mem_toFinset];assumption)}
 
+-- missing IdWeaverS
 
 instance [DecidableEq t] : DecidableEq (weaver t):=
 fun w v => if h1 : w.domain = v.domain then
@@ -945,5 +947,54 @@ fun w v => if h1 : w.domain = v.domain then
                        else isFalse (by intro h; cases h; exact h1 rfl)
 
 
+#check List.mem_filter
+#check List.filter_sublist
+
+
+theorem unionS [DecidableEq t]:∀ (L: List (Finset t)), listUnion L = listUnion (L.removeAll [{}]):= by
+ intro L
+ ext x
+ constructor
+ intro h
+ apply unionToExists L x at h ; obtain ⟨ e,eh,eh2⟩ := h;
+ simp[List.removeAll]
+ have help : (fun x => !decide (x = ∅)) e = true := (by simp; exact ⟨x, eh2 ⟩)
+ let help2:= And.intro eh help
+ have help3 : e ∈ List.filter (fun x => (!decide (x = ∅)) ) L := (by simp; simp at help2; assumption )
+ have help4 : ∃ e ∈ List.filter (fun x => (!decide (x = ∅))) L,  x ∈ e := (by use e)
+ apply unionToExists2 at help4
+ assumption
+ intro h
+ apply unionToExists at h; obtain ⟨ e,eh,eh1⟩ := h; simp[List.removeAll] at eh; obtain ⟨h,h1⟩ := eh
+ have help : ∃ e ∈ L, x ∈ e := (by use e)
+ apply unionToExists2 at help
+ assumption
+
+def restrictWS  [DecidableEq t](w : weaver t)( s : List t)(h : s.Sublist w.domain ): weaverS t:=
+  let rw := restrictW w s h
+  let wS:= {domain:= rw.domain, dup := rw.dup, plect:= rw.plect.removeAll [{}], disj := (by have help: (rw.plect.removeAll [{}]).Sublist rw.plect:=(by exact List.filter_sublist); let d:= rw.disj; exact List.Pairwise.sublist help d), union:= (by let u:= rw.union; let su := unionS rw.plect; rw[u] at su;symm; assumption)  }
+  ⟨wS, (by intro l s; simp[wS] at s; simp[List.removeAll] at s; obtain ⟨s1,s2⟩ := s; simp_all)⟩
+
+
+def RestrictWIndexS [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t)(d : w.domain = L)(s : List ℕ)(h : s.sum = L.length) : List (weaverS t):=
+ let P := (divisionS L s h).attach
+ P.map (fun u => restrictWS w u.val (by let aux:= divRange2 s L h u.val u.property;rw[d];assumption ))
+
+
+def SumWIndexS [DecidableEq t](wlist : List (weaverS t))(dis: (wlist.map (fun w => w.val.domain)).Pairwise List.Disjoint): weaverS t:=
+ let weavs := (List.map (fun x => x.val) wlist)
+ let dis2 : (List.map (fun (w :weaver t) => w.domain) weavs).Pairwise List.Disjoint:= (by let help:= dis; simp[weavs]; have help2: (fun (x :weaver t) => x.domain) ∘ (fun (w : weaverS t) => w.val)= (fun (w : weaverS t) => w.val.domain ):= (by ext i; simp_all);rw[help2]; assumption)
+ let aux:= SumWIndex weavs dis2
+ ⟨ aux, (by simp_all; let help:= aux.union; intro s; intro h; simp[aux] at h; simp[SumWIndex] at h;obtain ⟨ a, ah,ah2⟩ := h;simp[weavs] at ah; obtain ⟨wS, wSh, wSh2⟩ := ah; let help2:= wS.property; rw[← wSh2] at ah2; specialize help2 s;apply help2 at ah2; simp_all)⟩
+
+def RestrictWSSum  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaverS t:=
+ let WL := RestrictWIndex L nd w d s h
+ let rw:= SumWIndex WL (by let aux:= divRange3 s L h nd;unfold WL;simp[RestrictWIndex];simp[restrictW];assumption)
+ let wS:= {domain:= rw.domain, dup := rw.dup, plect:= rw.plect.removeAll [{}], disj := (by have help: (rw.plect.removeAll [{}]).Sublist rw.plect:=(by exact List.filter_sublist); let d:= rw.disj; exact List.Pairwise.sublist help d), union:= (by let u:= rw.union; let su := unionS rw.plect; rw[u] at su;symm; assumption)  }
+ ⟨wS, (by intro l s; simp[wS] at s; simp[List.removeAll] at s; obtain ⟨s1,s2⟩ := s; simp_all)⟩
+
+def Purge [DecidableEq t](rw : weaver t): weaverS t:=
+  let wS:= {domain:= rw.domain, dup := rw.dup, plect:= rw.plect.removeAll [{}], disj := (by have help: (rw.plect.removeAll [{}]).Sublist rw.plect:=(by exact List.filter_sublist); let d:= rw.disj; exact List.Pairwise.sublist help d), union:= (by let u:= rw.union; let su := unionS rw.plect; rw[u] at su;symm; assumption)  }
+  ⟨wS, (by intro l s; simp[wS] at s; simp[List.removeAll] at s; obtain ⟨s1,s2⟩ := s; simp_all)⟩
 
 
