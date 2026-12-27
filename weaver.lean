@@ -8,8 +8,7 @@ import Mathlib.Data.List.GetD
 import Mathlib.Data.Fin.Basic
 import Mathlib.Logic.Function.Basic
 
--- These are just a few preliminary sketches relating to weaver theory and the definition of
--- NTL terms. The goal is to formalize and check the paper
+-- This module contains all the basic concepts of weaver theory, except for the decomposition theorem. The goal is to formalize and check the paper
 -- Natural Term Logic https://arxiv.org/abs/2401.01668 by Clarence Lewis Protin (2026)
 
 /-! # Weaver -/
@@ -146,6 +145,9 @@ structure weaver (t : Type*) [DecidableEq t] where
   plect : List (Finset t)
   disj : plect.Pairwise Disjoint
   union : (listUnion plect) = domain.toFinset
+
+
+
 
 def weaverS (t : Type*) [DecidableEq t]:= {w : weaver t //  ∀ s ∈  w.plect, ¬s = ∅}
 
@@ -927,45 +929,21 @@ theorem nodup_map_singleton {L : List α} (h : L.Nodup) :
       · exact ih hL
 
 
+
+
 def IdWeaver [DecidableEq t] (L: List t )( nd : L.Nodup) : weaver t:=
- {domain := L, dup := nd, plect:= L.map (fun x => {x}), disj:= (by exact nodup_map_singleton nd ),  union:= (by )}
+ {domain := L, dup := nd, plect:= L.map (fun x => {x}), disj:= (by exact nodup_map_singleton nd ),
+  union:= (by ext x; constructor; intro h; apply unionToExists (List.map (fun x => {x}) L) x at h; obtain ⟨a,ah,ah2⟩ := h; simp at ah; obtain ⟨b, bh,bh2⟩ := ah;  rw[← bh2] at ah2; simp at ah2; rw[← ah2] at bh;
+              rw[← List.mem_toFinset] at bh;assumption;intro h ;apply unionToExists2 (List.map (fun x => {x}) L) x; have help : x ∈ ({x} : Finset t) := (by simp;);use {x}; simp; rw[← List.mem_toFinset];assumption)}
+
+
+instance [DecidableEq t] : DecidableEq (weaver t):=
+fun w v => if h1 : w.domain = v.domain then
+              (if h2 : w.plect = v.plect then
+                isTrue (by cases w; cases v; simp_all)
+                 else isFalse (by intro h; cases h; exact h2 rfl))
+                       else isFalse (by intro h; cases h; exact h1 rfl)
 
 
 
-inductive Term where
-| primitive : String -> Nat → Term
-| upsilon : weaver ℕ  -> Term -> Term
-| pi : List Nat -> Term -> List Term -> Term
-| and : Term -> Term -> Term
-| neg : Term -> Term
-| quant : Term -> Term
 
-
-def valency (t : Term) : Option ℕ :=
- match t with
- | Term.primitive _ n => some n
- | Term.upsilon w s => (match valency s with
-                        | some p => if (p = w.domain.length) then some (w.plect.length) else none
-                        | _ => none)
- | Term.pi s t l => (match valency t with
-                       | some n => if s.length =  n then let v := l.map (fun i => valency i)
-                          (match getOplist v with
-                            | some u => if selectorLeq s u then some s.sum else none
-                            | _ => none) else none
-                       | _ => none)
- |  Term.and t s => (match valency t with
-                        | some n => (match valency s with
-                                      |some m => some (n + m)
-                                      | _ => none)
-                        | _ => none)
- |  Term.neg t => valency t
- |  Term.quant t => (match valency t with
-                     | some n => if n ≥ 1 then some ( n - 1 ) else none
-                     | _ => none)
-
-
-def NTLTerm := { t : Term //  (valency t).isSome }
-
-def valency2 (t : NTLTerm) : ℕ :=  match (valency t.val) with
-  | some n => n
-  | _ => 0
