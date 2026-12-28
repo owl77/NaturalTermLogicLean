@@ -12,7 +12,10 @@ import Mathlib.Logic.Function.Basic
 -- The goal is to formalize and check the paper
 -- Natural Term Logic https://arxiv.org/abs/2401.01668 by Clarence Lewis Protin (2026)
 
+
+
 /-! # Weaver -/
+
 
 
 def extend {n m : Nat} (f : Fin n → Fin m) (default : Nat) : Nat → Nat :=
@@ -64,22 +67,25 @@ a ∈ l1 ∧ b ∈ l1 → (exten l1 l2) a = (exten l1 l2) b → a = b := by
 theorem getD_of_lt (l : List α) (n : Nat) (d : α)
     (h : n < l.length) :
     l.getD n d = l[n] := by
-  simp [List.getD_getElem?, h]
+  simp [h]
 
 
 def exten2 (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(eq : l1.length = l2.length)(d1 : l1.Nodup)(d2 : l2.Nodup)
 : { x : t1 // x ∈ l1} → { y : t2 // y ∈ l2} :=
- fun ⟨ x, h ⟩ => ⟨ exten l1 l2 x, by rename_i x; unfold exten; rw[← List.idxOf_lt_length_iff] at h; rw[eq] at h;rw[getD_of_lt l2 (List.idxOf x l1) default]; let i: Fin l2.length := ⟨ List.idxOf x l1, h ⟩; apply List.get_mem l2 i; assumption⟩
+ fun ⟨ x, h ⟩ => ⟨ exten l1 l2 x, by rename_i x; unfold exten; rw[← List.idxOf_lt_length_iff] at h;
+                                     rw[eq] at h;rw[getD_of_lt l2 (List.idxOf x l1) default]; let i: Fin l2.length := ⟨ List.idxOf x l1, h ⟩; apply List.get_mem l2 i; assumption⟩
 
 
 
-theorem getAttach2 : ∀ (t : Type*) [DecidableEq t] (L : List t) ( a : t) (p : a ∈ L),
+theorem getAttach2 : ∀ (t : Type*) [DecidableEq t] (L : List t) ( a : t) (_ : a ∈ L),
    a   ∈  L.toFinset  := by
    intro t dec L a p
    rw[← List.mem_toFinset] at p
    exact p
 
-theorem extWhole3 : forall (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(eq : l1.length = l2.length)(d1 : l1.Nodup)(d2 : l2.Nodup), (Finset.image (exten l1 l2) (l1.toFinset)) = l2.toFinset := by
+theorem extWhole3 : forall (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2]
+ (l1 : List t1) (l2 : List t2)(_ : l1.length = l2.length)(_ : l1.Nodup)(_ : l2.Nodup),
+  (Finset.image (exten l1 l2) (l1.toFinset)) = l2.toFinset := by
  intro t1 t2 inh dec1 dec2 l1 l2  eq d1 d2
  ext a
  constructor
@@ -106,7 +112,8 @@ theorem extWhole3 : forall (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [Decid
  simp_all
 
 
-theorem w : ∀ (n m : ℕ) (t : Type) [DecidableEq t][Inhabited t] (l : List t)(hi: n < l.length) (hj : m < l.length) ,l.Nodup → (n = m ↔  l[n] = l[m]) := by
+theorem w : ∀ (n m : ℕ) (t : Type) [DecidableEq t] [Inhabited t] (l : List t)
+(hi: n < l.length) (hj : m < l.length) ,l.Nodup → (n = m ↔  l[n] = l[m]) := by
  intro n m t d e l hi hj p ; symm; apply List.Nodup.getElem_inj_iff; assumption
 
 
@@ -153,7 +160,8 @@ structure weaver (t : Type*) [DecidableEq t] where
 def weaverS (t : Type*) [DecidableEq t]:= {w : weaver t //  ∀ s ∈  w.plect, ¬s = ∅}
 
 
-theorem unionW [DecidableEq t] : ∀ (l : List t)(p : List (Finset t)), (listUnion p) = l.toFinset → ∀ s ∈ p, s ⊆ l.toFinset:= by
+theorem unionW [DecidableEq t] : ∀ (l : List t)(p : List (Finset t)),
+(listUnion p) = l.toFinset → ∀ s ∈ p, s ⊆ l.toFinset:= by
  intro l p h s j
  rw[Finset.subset_iff]
  intro x g
@@ -167,7 +175,8 @@ theorem unionW [DecidableEq t] : ∀ (l : List t)(p : List (Finset t)), (listUni
 -- weaver sum
 
 
-theorem sumDup [DecidableEq t]: ∀(l1 l2 :List t) (nd1 : l1.Nodup) (nd2: l2.Nodup) (h : List.Disjoint l1 l2), (l1 ++ l2).Nodup:= by
+theorem sumDup [DecidableEq t]: ∀(l1 l2 :List t) (nd1 : l1.Nodup) (nd2: l2.Nodup)
+ (h : List.Disjoint l1 l2), (l1 ++ l2).Nodup:= by
   intro l1 l2 nd1 nd2 h
   rw[List.nodup_append]
   constructor
@@ -175,7 +184,8 @@ theorem sumDup [DecidableEq t]: ∀(l1 l2 :List t) (nd1 : l1.Nodup) (nd2: l2.Nod
 
 
 
-theorem concatUnion [DecidableEq t]: ∀ (p1 p2 : List (Finset t)), listUnion (p1 ++ p2) = listUnion p1 ∪ listUnion p2:= by
+theorem concatUnion [DecidableEq t] : ∀ (p1 p2 : List (Finset t)),
+listUnion (p1 ++ p2) = listUnion p1 ∪ listUnion p2:= by
  intro p1 p2
  induction p1
  simp
@@ -192,7 +202,7 @@ theorem concatUnion [DecidableEq t]: ∀ (p1 p2 : List (Finset t)), listUnion (p
 
 
 
-def sumW [DecidableEq t](w1 w2 :weaver t) (h : List.Disjoint w1.domain w2.domain) : weaver t :=
+def sumW [DecidableEq t] (w1 w2 : weaver t) (h : List.Disjoint w1.domain w2.domain) : weaver t :=
   {domain := w1.domain ++ w2.domain, dup := sumDup w1.domain w2.domain w1.dup w2.dup h, plect:= w1.plect ++ w2.plect
    disj:= by rw[List.pairwise_append]; constructor; exact w1.disj; constructor; exact w2.disj
              intro d dh e eh ;let help1 := unionW w1.domain w1.plect w1.union; let help2:= unionW w2.domain w2.plect w2.union;specialize help1 d
@@ -210,9 +220,9 @@ def sumW [DecidableEq t](w1 w2 :weaver t) (h : List.Disjoint w1.domain w2.domain
 #check List.Pairwise.sublist
 #check List.nodup_cons
 
-def EmptyWeaver [DecidableEq t]: weaver t := {domain:= [], dup:= (by simp), plect := [], disj:= (by simp), union:= (by trivial)}
+def EmptyWeaver [DecidableEq t] : weaver t := {domain:= [], dup:= (by simp), plect := [], disj:= (by simp), union:= (by trivial)}
 
-def indexConcat [DecidableEq t](w : List (List t)):= w.foldr  (fun a => fun b => a ++ b) []
+def indexConcat [DecidableEq t] (w : List (List t)) := w.foldr  (fun a => fun b => a ++ b) []
 
 theorem foldDup [DecidableEq t] : ∀ (w : List (List t))(dup: ∀ s ∈ w, s.Nodup)(dis : w.Pairwise List.Disjoint), (indexConcat w).Nodup := by
  intro w s h
@@ -393,7 +403,7 @@ def restrictW  [DecidableEq t](w : weaver t)( s : List t)(h : s.Sublist w.domain
 
 #check restrictW
 
-def indexW [DecidableEq t](w : weaver t): ℕ × ℕ := (w.domain.length, w.plect.length)
+def indexW [DecidableEq t] (w : weaver t) : ℕ × ℕ := (w.domain.length, w.plect.length)
 
 theorem dupList [DecidableEq t]: ∀ (l : List (Finset t)), (∀ s ∈ l, ¬s = ∅) ∧ l.Pairwise Disjoint →  l.Nodup:= by
  intro l
@@ -930,14 +940,14 @@ theorem nodup_map_singleton {L : List α} (h : L.Nodup) :
       · exact ih hL
 
 
-
-
 def IdWeaver [DecidableEq t] (L: List t )( nd : L.Nodup) : weaver t:=
  {domain := L, dup := nd, plect:= L.map (fun x => {x}), disj:= (by exact nodup_map_singleton nd ),
   union:= (by ext x; constructor; intro h; apply unionToExists (List.map (fun x => {x}) L) x at h; obtain ⟨a,ah,ah2⟩ := h; simp at ah; obtain ⟨b, bh,bh2⟩ := ah;  rw[← bh2] at ah2; simp at ah2; rw[← ah2] at bh;
               rw[← List.mem_toFinset] at bh;assumption;intro h ;apply unionToExists2 (List.map (fun x => {x}) L) x; have help : x ∈ ({x} : Finset t) := (by simp;);use {x}; simp; rw[← List.mem_toFinset];assumption)}
 
--- missing IdWeaverS
+def IdWeaverS [DecidableEq t] (L : List t) (nd : L.Nodup) : weaverS t :=
+ ⟨ IdWeaver L nd, (by intro s h; simp[IdWeaver] at h; obtain ⟨ a, ah,ah1⟩  := h;simp_all; have help: a ∈ {a} := (by rw[Finset.mem_singleton]);rw[ah1] at help;exact ⟨a, help⟩)   ⟩
+
 
 instance [DecidableEq t] : DecidableEq (weaver t):=
 fun w v => if h1 : w.domain = v.domain then
@@ -987,14 +997,60 @@ def SumWIndexS [DecidableEq t](wlist : List (weaverS t))(dis: (wlist.map (fun w 
  let aux:= SumWIndex weavs dis2
  ⟨ aux, (by simp_all; let help:= aux.union; intro s; intro h; simp[aux] at h; simp[SumWIndex] at h;obtain ⟨ a, ah,ah2⟩ := h;simp[weavs] at ah; obtain ⟨wS, wSh, wSh2⟩ := ah; let help2:= wS.property; rw[← wSh2] at ah2; specialize help2 s;apply help2 at ah2; simp_all)⟩
 
-def RestrictWSSum  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaverS t:=
- let WL := RestrictWIndex L nd w d s h
- let rw:= SumWIndex WL (by let aux:= divRange3 s L h nd;unfold WL;simp[RestrictWIndex];simp[restrictW];assumption)
- let wS:= {domain:= rw.domain, dup := rw.dup, plect:= rw.plect.removeAll [{}], disj := (by have help: (rw.plect.removeAll [{}]).Sublist rw.plect:=(by exact List.filter_sublist); let d:= rw.disj; exact List.Pairwise.sublist help d), union:= (by let u:= rw.union; let su := unionS rw.plect; rw[u] at su;symm; assumption)  }
- ⟨wS, (by intro l s; simp[wS] at s; simp[List.removeAll] at s; obtain ⟨s1,s2⟩ := s; simp_all)⟩
-
 def Purge [DecidableEq t](rw : weaver t): weaverS t:=
   let wS:= {domain:= rw.domain, dup := rw.dup, plect:= rw.plect.removeAll [{}], disj := (by have help: (rw.plect.removeAll [{}]).Sublist rw.plect:=(by exact List.filter_sublist); let d:= rw.disj; exact List.Pairwise.sublist help d), union:= (by let u:= rw.union; let su := unionS rw.plect; rw[u] at su;symm; assumption)  }
   ⟨wS, (by intro l s; simp[wS] at s; simp[List.removeAll] at s; obtain ⟨s1,s2⟩ := s; simp_all)⟩
+
+
+def RestrictWSSum  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaverS t:=
+ let WL := RestrictWIndex L nd w d s h
+ let rw:= SumWIndex WL (by let aux:= divRange3 s L h nd;unfold WL;simp[RestrictWIndex];simp[restrictW];assumption)
+ Purge rw
+
+def WithinW  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaverS t) (d : w.val.domain = L)(s : List ℕ) (h : s.sum = L.length) : Prop :=
+ (RestrictWSSum L nd w.val d s h) = w
+
+def Without [DecidableEq t] (L : List t) (nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : Prop :=
+  (w ≠ (IdWeaver L nd)) ∧ ∀ u ∈ (divisionS L s h).attach, restrictWS w u (by let aux:= divRange2 s L h u u.property; rw[d];assumption) = IdWeaverS u (by let aux:= divRange2 s L h u u.property; apply List.Sublist.nodup aux nd)
+
+def InducedPartition [DecidableEq t] (L : List t) (nd : L.Nodup) (w : weaver t) (d : w.domain = L)
+(s : List ℕ) (h : s.sum = L.length) :=
+ let aux := RestrictWIndexS L nd w d s h
+ aux.map (fun x => x.val.plect.length)
+
+/- def WithoutFactor  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaverS t) (d : (w.val).domain = L)(s : List ℕ) (h : s.sum = L.length) : weaver (Finset t) :=
+ let rows:= (RestrictWIndex L nd w d s h).map (fun x => x.plect)
+ let S:= divisionS L s h
+ let columns:= (w.val).plect.map (fun v => S.map (fun s => v ∩ s.toFinset))
+ let out := columns.flatten
+ let dis: out.Pairwise Disjoint := (by ) -/
+-- use th6 for dup
+
+#check List.mem_cons
+#check List.pairwise_cons
+#check List.map_cons
+#check List.flatten_cons
+#check List.pairwise_append
+
+
+def th10 [DecidableEq t] : ∀ (C : List (List (Finset t))), ((∀ L ∈ C, L.Pairwise Disjoint)  ∧
+ (C.map ( fun K => listUnionSet (K.toFinset))).Pairwise Disjoint) → (C.flatten).Pairwise Disjoint := by
+  intro C h
+  obtain ⟨h1, h2⟩:= h
+  induction  C
+  simp_all
+  rename_i head tail tail_ih
+  have help: ∀ L ∈ tail, List.Pairwise Disjoint L:= (by intro L h; have foo : L = head ∨ L ∈ tail:=(by tauto); rw[← List.mem_cons] at foo; specialize h1 L;apply h1 at foo; assumption)
+  apply tail_ih at help;
+  rw[List.map_cons] at h2;
+  rw[List.pairwise_cons] at h2;
+  obtain ⟨h21, h22⟩ := h2
+  apply tail_ih at h22
+  rw[List.flatten_cons]
+
+
+
+
+-- we need that L ∈ tail implies L ∈ head :: tail,  (head::tail).Pairwise P implies tail.Pairwise P
 
 
