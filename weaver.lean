@@ -1207,3 +1207,38 @@ def th15 [DecidableEq t] : ∀(s: List ℕ )(L : List t)(nd : L.Nodup) (h : s.su
   simp
 
 
+def th16  [DecidableEq t]: ∀ (W : List (Finset t))(O : List (Finset t))(dsw : W.Pairwise Disjoint)
+(dso : O.Pairwise Disjoint)(hw : ∀ w ∈ W, ¬w = ∅)(ho : ∀ o ∈ O, ¬o = ∅ )(h : ∀ o ∈ O, ∃ w ∈ W, o ⊆ w),
+ (W.map (fun w => (O.filter (fun o => decide (o ⊆ w))).toFinset)).Pairwise Disjoint := by
+ intro W O dsw dso hw ho h
+ rw[List.pairwise_map]
+ simp
+ rw[List.pairwise_iff_forall_sublist]
+ intro a b lh
+ let help:= List.Pairwise.sublist lh dsw
+ simp at help
+ unfold Disjoint
+ intro z za zb
+ simp_all
+ by_cases k : z = ∅
+ assumption
+ simp at k
+ obtain ⟨u ⟩ := k
+ rename_i hj
+ let hg := hj
+ apply za at hj
+ apply zb at hg
+ simp at hj
+ simp at hg
+ unfold Disjoint at help
+ obtain ⟨ j1,j2⟩ := hj
+ obtain ⟨ g1, g2 ⟩ := hg
+ apply help at j2
+ apply j2 at g2
+ simp at g2
+ specialize ho u
+ apply ho at j1
+ have help2 : u.Nonempty → ¬ u = ∅ := (by simp_all)
+ apply help2 at j1
+ tauto
+
