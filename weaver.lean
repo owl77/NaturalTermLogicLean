@@ -1123,10 +1123,127 @@ listUnion (W.map (fun w => (O.filter (fun o => decide (o ⊆ w))).toFinset)) = O
   rw[← vh2]
   simp
 
+#check List.pairwise_iff_forall_sublist
 
 def WithoutFactor  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaver (Finset t):=
  let within := (RestrictWSSum L nd w d s h)
  let plectum := ((w.plect).map (fun w => (((within.val).plect).filter (fun o => decide (o ⊆ w))).toFinset))
  {domain:= (within.val).plect, dup:= th6 (within.val).plect (And.intro within.property (within.val).disj), plect:= plectum, disj:= th16 w.plect (within.val).plect w.disj within.property,
   union:= (by let help:= th18 s L nd w d h; let help2:= th17 w.plect (within.val).plect (by unfold within; unfold RestrictWSSum; unfold Purge; simp;intro o oh;let aux:= (th9 L nd w d s h); let aux2:= aux.subset oh; specialize help o; apply help at aux2;assumption);unfold plectum; assumption) }
+
+
+
+def th19 [DecidableEq t] : ∀ (W O : List (Finset t)) (h : listUnion W = listUnion O )(dis : W.Pairwise Disjoint)(exi : ∀ o ∈ O, ∃ w ∈ W, o ⊆ w ),
+ flat (W.map (fun w => ((O.filter (fun o => decide (o ⊆ w))).toFinset))) = W := by
+  intro W O h dis exi
+  simp[flat]
+  simp[listUnionSet]
+  ext i a
+  constructor
+  intro h1
+  simp at h1
+  obtain ⟨ a1, a1h,a1h1⟩ := h1
+  rw[List.getElem?_eq_some_iff ] at a1h
+  have aux : a1 ∈ W := (by let help1:= a1h.snd; let help2:= a1h.fst;rw[← help1]; simp)
+  obtain ⟨hq,hq1⟩ := a1h
+  simp_all
+  symm ; rw[←a1h1]
+  ext x
+  constructor
+  intro hx
+  simp at hx
+  obtain ⟨ b, bh, bh1⟩ := hx
+  obtain ⟨ ch,ch1⟩ := bh
+  apply ch1 at bh1
+  assumption
+  intro xh
+  simp
+  let aux2 := And.intro xh aux
+  have aux3 : ∃ a1 ∈ W, x ∈ a1 := (by use a1)
+  apply unionToExists2 at aux3
+  rw[h] at aux3
+  apply unionToExists at aux3
+  obtain ⟨ o, oh, oh1⟩ := aux3
+  specialize exi o
+  let oh2 := oh
+  apply exi at oh
+  obtain ⟨ w2,w2h,w2h2⟩ := oh
+  let oh3 := oh1
+  apply w2h2 at oh1
+  rw[List.pairwise_iff_forall_sublist] at dis
+  by_cases k : w2 = a1
+  rw[k] at w2h2
+  use o
+  simp_all
+  obtain ⟨ j1, j2⟩ := aux2
+  have k2 : (a1 ≠ w2) := (by symm; exact k)
+  let aux3 := pair_sublist_of_mem W a1 w2 j2 w2h k2
+  obtain aux3 | aux3 := aux3
+  apply dis at aux3
+  simp[Disjoint] at aux3
+  have foo1 : {x}⊆ a1 := (by simp_all)
+  have foo2 : {x}⊆ w2 := (by simp_all)
+  apply aux3 at foo1
+  apply foo1 at foo2
+  simp at foo2
+  apply dis at aux3
+  simp[Disjoint] at aux3
+  have foo1 : {x}⊆ a1 := (by simp_all)
+  have foo2 : {x}⊆ w2 := (by simp_all)
+  apply aux3 at foo2
+  apply foo2 at foo1
+  simp at foo1
+  intro h
+  simp
+  use a
+  constructor
+  assumption
+  rw[List.getElem?_eq_some_iff ] at h
+  have aux : a ∈ W := (by let help1:= h.snd; let help2:= h.fst;rw[← help1]; simp)
+  obtain ⟨hq,hq1⟩ := h
+  ext x
+  constructor
+  intro h1
+  simp at h1
+  obtain ⟨ a1,a1h, a1h2⟩ := h1
+  obtain ⟨ j1, j2 ⟩ := a1h
+  apply j2 at a1h2
+  assumption
+  intro h1
+  simp
+  have aux2 : ∃ a ∈ W, x ∈ a := (by use a)
+  apply unionToExists2 at aux2
+  rw[h] at aux2
+  apply unionToExists at aux2
+  obtain ⟨ c,ch,ch2⟩ := aux2
+  specialize exi c
+  let chold := ch
+  apply exi at ch
+  obtain ⟨w2, w2h,w2h2⟩ := ch
+  let dis2:= dis
+  rw[List.pairwise_iff_forall_sublist] at dis2
+  by_cases k : w2 = a
+  rw[k] at w2h2
+  use c
+  simp_all
+  have aux2 : w2 ≠ a := (by simp_all)
+  symm at aux2
+  let aux3 := pair_sublist_of_mem W a w2 aux w2h aux2
+  obtain aux3 | aux3 := aux3
+  apply dis2 at aux3
+  simp[Disjoint] at aux3
+  apply w2h2 at ch2
+  have foo1 : {x}⊆ a := (by simp_all)
+  have foo2 : {x}⊆ w2 := (by simp_all)
+  apply aux3 at foo1
+  apply foo1 at foo2
+  simp at foo2
+  apply dis2 at aux3
+  simp[Disjoint] at aux3
+  have foo1 : {x}⊆ a := (by simp_all)
+  apply w2h2 at ch2
+  have foo2 : {x}⊆ w2 := (by simp_all)
+  apply aux3 at foo2
+  apply foo2 at foo1
+  simp at foo1
 
