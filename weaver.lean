@@ -45,7 +45,10 @@ def selectorLeq (l1 : List ℕ) (l2 : List ℕ) : Bool :=
 def exten [Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2) : t1 → t2
 := fun x => l2.getD (l1.idxOf x) default
 
-
+theorem exten_id [DecidableEq t][Inhabited t] : ∀ (l : List t) , ∀ x ∈ l, (exten l l) x = x := by
+ intro l
+ unfold exten
+ simp_all
 
 theorem ext1 : ∀ (t1 t2 : Type*)[Inhabited t2] [DecidableEq t1] [DecidableEq t2] (l1 : List t1) (l2 : List t2)(_ : l1.length = l2.length)(a b: t1)(_ : l1.Nodup)(d2 : l2.Nodup),
 a ∈ l1 ∧ b ∈ l1 → (exten l1 l2) a = (exten l1 l2) b → a = b := by
@@ -592,6 +595,65 @@ def shift2 [DecidableEq t1][DecidableEq t2][Inhabited t2](w : weaver t1)
  {domain := l2, dup := nd , plect := w.plect.map (fun s => Finset.image  (exten w.domain l2) s),
   disj :=  th5 t1 t2 w.domain l2 eq w.dup nd w.plect w.disj (by let k:= help_disj w.plect; let k2:= w.union; rw[k2] at k; assumption)  ,  union := by have g := w.union;  rw[image_list_union2 (exten w.domain l2) w.plect]; rw[g]; apply extWhole3 t1 t2 w.domain l2 eq w.dup nd}
 
+
+theorem shiftSame [DecidableEq t][Inhabited t] : ∀ (w : weaver t),
+ (shift2 w w.domain w.dup (by rfl)) = w := by
+   intro w
+   unfold shift2
+   rcases w
+   simp_all
+   rename_i q1 q2 q3 q4 q5
+   ext x
+   constructor
+   intro h
+   rename_i q6
+   simp_all
+   obtain ⟨ t, th, th2 ⟩ := h
+   rw[List.getElem?_eq_some_iff]
+   rw[List.getElem?_eq_some_iff] at th
+   obtain ⟨ r1,r2⟩ := th
+   let aux := List.getElem_mem r1
+   rw[r2] at aux
+   have aux2 : Finset.image (exten q1 q1) t = t := (by ext u; constructor; intro hu;  simp at hu; obtain ⟨ c, ch,ch1⟩ := hu;
+                                                       have help: ∃ t ∈ q3, c ∈ t := (by use t); apply unionToExists2 at help;
+                                                       rw[q5] at help; have help2 : c ∈ q1 := (by simp_all);
+                                                       let help3:= exten_id q1 c help2; rw[help3] at ch1; rw[ch1] at ch; assumption; intro h; simp; have help : ∃ t ∈ q3, u ∈ t:= (by use t);apply unionToExists2 at help; rw[q5] at help; have help2 : u ∈ q1:=(by simp_all); use u; constructor; assumption; exact exten_id q1 u help2)
+
+   rw[aux2] at th2
+   rw[th2] at r2
+   use r1
+   intro h
+   rw[List.getElem?_eq_some_iff] at h
+   rename_i a
+   obtain ⟨s,s1,s2⟩:= h
+   let aux := List.getElem_mem s
+   rw[List.getElem?_eq_some_iff]
+   simp
+   use s
+   ext u
+   constructor
+   intro h
+   simp at h
+   obtain ⟨ a,ah,ah1⟩ := h
+   have aux : ∃ c ∈ q3, a ∈ c := (by use q3[x])
+   apply unionToExists2 at aux
+   rw[q5] at aux
+   have aux2 : a ∈ q1 := (by simp_all)
+   let aux3:= exten_id q1 a aux2
+   rw[aux3] at ah1
+   rw[ah1] at ah
+   assumption
+   intro h
+   simp
+   use u
+   constructor;assumption
+   have aux :  ∃ c ∈ q3, u ∈ c := (by use q3[x])
+   apply unionToExists2 at aux
+   rw[q5] at aux
+   have aux2 : u ∈ q1 := (by simp_all)
+   exact exten_id q1 u aux2
+
+
 theorem pair_sublist_of_mem
     {α : Type*} [DecidableEq α]
     (L : List α) (a b : α)
@@ -909,6 +971,31 @@ theorem divRange3 [DecidableEq t] :∀ (s : List ℕ) (L : List t)(h : s.sum = L
 
 -- We can now define the decomposition of a weaver relative to an order partition
 
+theorem divRange4 [DecidableEq t] :∀ (s : List ℕ) (L : List t)(h : s.sum = L.length)(nd : L.Nodup), indexConcat (divisionS L s h) = L := by
+ intro s
+ induction s
+ intro L h nd
+ simp[divisionS]
+ simp at h
+ simp[indexConcat]
+ symm  at h
+ rw[List.length_eq_zero_iff] at h
+ assumption
+ rename_i head tail tail_ih
+ intro L h nd
+ simp[divisionS]
+ specialize tail_ih (List.drop head L)
+ simp at  h
+ simp at tail_ih
+ specialize tail_ih (by omega)
+ let aux:= List.drop_sublist head L
+ let aux2 := List.Nodup.sublist aux nd
+ apply tail_ih at aux2
+ unfold indexConcat
+ simp
+ unfold indexConcat at aux2
+ rw[aux2]
+ simp
 #check SumWIndex
 
 
@@ -920,6 +1007,17 @@ def RestrictWIndex [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t)(d : w
 def RestrictWSum  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaver t:=
  let WL := RestrictWIndex L nd w d s h
  SumWIndex WL (by let aux:= divRange3 s L h nd;unfold WL;simp[RestrictWIndex];simp[restrictW];assumption)
+
+
+theorem WSumDom [DecidableEq t] : ∀(L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length),
+ (RestrictWSum L nd w d s h).domain = w.domain := by
+  intro L nd w d s h
+  simp[RestrictWSum]
+  simp[RestrictWIndex]; simp[SumWIndex]
+  simp_all
+  simp[restrictW]
+  exact divRange4 s L h nd
+
 
 theorem nodup_map_singleton {L : List α} (h : L.Nodup) :
     (L.map fun x => ({x} : Finset α)).Pairwise Disjoint := by
@@ -1013,6 +1111,9 @@ def RestrictWSSum  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : 
 -- let WL := RestrictWIndex L nd w d s h
 -- let rw:= SumWIndex WL (by let aux:= divRange3 s L h nd;unfold WL;simp[RestrictWIndex];simp[restrictW];assumption)
 -- Purge rw
+
+def WithinFactor  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaverS t:=
+ RestrictWSSum L nd w d s h
 
 theorem th9 [DecidableEq t]: ∀ (L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length),
 (((RestrictWSSum L nd w d s h).val).plect).Sublist (RestrictWSum L nd w d s h).plect:= by
@@ -1125,15 +1226,81 @@ listUnion (W.map (fun w => (O.filter (fun o => decide (o ⊆ w))).toFinset)) = O
 
 #check List.pairwise_iff_forall_sublist
 
-def WithoutFactor  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaver (Finset t):=
- let within := (RestrictWSSum L nd w d s h)
+def WithoutFactorPre  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length) : weaver (Finset t):=
+ let within := (WithinFactor L nd w d s h)
  let plectum := ((w.plect).map (fun w => (((within.val).plect).filter (fun o => decide (o ⊆ w))).toFinset))
  {domain:= (within.val).plect, dup:= th6 (within.val).plect (And.intro within.property (within.val).disj), plect:= plectum, disj:= th16 w.plect (within.val).plect w.disj within.property,
-  union:= (by let help:= th18 s L nd w d h; let help2:= th17 w.plect (within.val).plect (by unfold within; unfold RestrictWSSum; unfold Purge; simp;intro o oh;let aux:= (th9 L nd w d s h); let aux2:= aux.subset oh; specialize help o; apply help at aux2;assumption);unfold plectum; assumption) }
+  union:= (by let help:= th18 s L nd w d h; let help2:= th17 w.plect (within.val).plect (by unfold within; unfold WithinFactor;intro o oh;let aux:= (th9 L nd w d s h); let aux2:= aux.subset oh; specialize help o; apply help at aux2;assumption);unfold plectum; assumption) }
 
 
 
-def th19 [DecidableEq t] : ∀ (W O : List (Finset t)) (h : listUnion W = listUnion O )(dis : W.Pairwise Disjoint)(exi : ∀ o ∈ O, ∃ w ∈ W, o ⊆ w ),
+
+theorem factor_lemma [DecidableEq t] : ∀ (L : List t)(nd : L.Nodup)(w : weaverS t) (d : (w.val).domain = L)(s : List ℕ) (h : s.sum = L.length),
+ ∀ a ∈  (w.val).plect, ∃ o ∈  ((WithinFactor L nd (w.val) d s h).val).plect,  o ⊆  a := by
+   intro L nd w d s h a ah
+   simp[WithinFactor]
+   simp[RestrictWSSum]
+   simp[Purge]
+   let aux:= (w.val).union
+   let aux2:= (RestrictWSum L nd w.val d s h).union
+   let aux3:= (w.property) a ah
+   simp at aux3
+   have aux4 : (RestrictWSum L nd w.val d s h).domain = (w.val).domain := (by simp[RestrictWSum];simp[RestrictWIndex];simp[SumWIndex];simp[restrictW]; let help:= divRange4 s L h nd; rw[d]; assumption)
+   have aux5: ∃ (x : t), x ∈ a := (by rw[Finset.nonempty_def] at aux3; assumption )
+   obtain ⟨ x, xh ⟩ := aux3
+   have aux6 : ∃ a ∈ (w.val).plect, x ∈ a := (by use a)
+   apply unionToExists2 at aux6
+   rw[aux] at aux6
+   rw[← aux4] at aux6
+   rw[← aux2] at aux6
+   apply unionToExists at aux6
+   obtain ⟨ p, p1h, p1h1⟩ := aux6
+   let pnotempty:= p1h1
+   let aux7 := (th18 s L nd w.val d h) p p1h
+   obtain ⟨a', a'h, a'h1⟩ := aux7
+   apply a'h1 at p1h1
+   let aux8:= w.val.disj
+   rw[List.pairwise_iff_forall_sublist] at aux8
+   by_cases k : a = a'
+   use p
+   rw[k]
+   constructor
+   let aux9:= pair_sublist_of_mem (w.val).plect a a' ah a'h
+   let aux10: p ∉ [∅] := (by intro l;simp at l;rw[l] at pnotempty;simp at pnotempty)
+   simp [List.removeAll_cons]
+   constructor
+   assumption
+   simp at aux10
+   assumption
+   assumption
+   let aux9:= pair_sublist_of_mem (w.val).plect a a' ah a'h
+   have aux10 : a ≠ a' := (by simp_all)
+   apply aux9 at aux10
+   obtain aux10 | aux10 := aux10
+   apply aux8 at aux10
+   simp[Disjoint] at aux10
+   have aux11 : {x} ⊆ a ∧ {x} ⊆ a' := (by simp_all)
+   let aux12 : ({x} : Finset t).Nonempty := (by simp)
+   obtain ⟨ x1,x2⟩ := aux11
+   apply aux10 at x1
+   apply x1 at x2
+   rw[x2] at aux12
+   simp at aux12
+   apply aux8 at aux10; simp[Disjoint] at aux10; have aux11 : {x} ⊆ a ∧ {x} ⊆ a' := (by simp_all)
+   let aux12 : ({x} : Finset t).Nonempty := (by simp)
+   obtain ⟨ x1,x2⟩ := aux11
+   apply aux10 at x2
+   apply x2 at x1
+   rw[x1] at aux12
+   simp at aux12
+
+
+ def WithoutFactor  [DecidableEq t](L : List t)(nd : L.Nodup)(w : weaverS t) (d : w.val.domain = L)(sl : List ℕ) (hl : sl.sum = L.length) : weaverS (Finset t):=
+  ⟨ WithoutFactorPre L nd w.val d sl hl, (by intro s; intro h; simp[WithoutFactorPre] at h; obtain ⟨a ,ah,ah1 ⟩:= h; let aux:= (w.property a) ah; let aux2:= factor_lemma L nd w d sl hl a ah;obtain ⟨o, oh, oh1⟩ := aux2; have aux3: o ∈ s := (by rw[← ah1]; simp; constructor; assumption; assumption);simp_all;rw[Finset.nonempty_def];use o) ⟩
+
+
+
+theorem th19 [DecidableEq t] : ∀ (W O : List (Finset t)) (h : listUnion W = listUnion O )(dis : W.Pairwise Disjoint)(exi : ∀ o ∈ O, ∃ w ∈ W, o ⊆ w ),
  flat (W.map (fun w => ((O.filter (fun o => decide (o ⊆ w))).toFinset))) = W := by
   intro W O h dis exi
   simp[flat]
@@ -1246,4 +1413,69 @@ def th19 [DecidableEq t] : ∀ (W O : List (Finset t)) (h : listUnion W = listUn
   apply aux3 at foo2
   apply foo2 at foo1
   simp at foo1
+
+
+def factorcomp [DecidableEq t]: ∀ (L : List t)(nd : L.Nodup)(w : weaverS t) (d : w.val.domain = L)(s : List ℕ) (h : s.sum = L.length),
+(WithinFactor L nd w.val d s h).val.plect = (WithoutFactor L nd w d s h).val.domain := by
+  intro L nd w d s h;
+  unfold WithoutFactor; simp_all; unfold WithoutFactorPre;simp_all
+
+def factorcomp2 [DecidableEq t]: ∀ (L : List t)(nd : L.Nodup)(w : weaverS t) (d : w.val.domain = L)(s : List ℕ) (h : s.sum = L.length),
+(WithinFactor L nd w.val d s h).val.plect.length = (WithoutFactor L nd w d s h).val.domain.length := by
+  intro L nd w d s h;
+  unfold WithoutFactor; simp_all; unfold WithoutFactorPre;simp_all
+
+
+
+--def factorcomp2 [DecidableEq t]: ∀ (L : List t)(nd : L.Nodup)(w : weaver t) (d : w.domain = L)(s : List ℕ) (h : s.sum = L.length),
+--(WithinFactor L nd w d s h).val.plect = (WithoutFactor L nd w d s h).val.domain := by
+ -- intro L nd w d s h;
+ -- unfold WithoutFactor; unfold Purge; simp_all; unfold WithoutFactorPre;simp_all
+
+
+#check shiftSame
+#check flat
+#check WSumDom
+#check th19
+#check th18
+
+def th20 [DecidableEq t][Inhabited t]: ∀ (L : List t)(nd : L.Nodup)(w : weaverS t) (d : w.val.domain = L)(s : List ℕ) (h : s.sum = L.length),
+(compW (WithinFactor L nd w.val d s h) (WithoutFactor L nd w d s h) (factorcomp2 L nd w d s h)) =  w.val   := by
+  intro L nd w d s h
+  simp[compW]
+  let aux:= factorcomp L nd w d s h
+  simp[aux]
+  let aux2 := shiftSame (WithoutFactor L nd w d s h).val
+  simp[aux2]
+  have aux3 : listUnion (w.val).plect = listUnion (WithinFactor L nd w.val d s h).val.plect := (by rw[w.val.union]; rw[(WithinFactor L nd w.val d s h).val.union]; simp[WithinFactor];simp[RestrictWSSum]; simp[Purge];  simp[WSumDom L nd w.val d s h] )
+  simp[WithoutFactor]
+  simp[WithoutFactorPre]
+  let help:= WSumDom L nd w.val d s h
+  let aux4:= th19 (w.val).plect (WithinFactor L nd w.val d s h).val.plect (by rw[w.val.union]; rw[(WithinFactor L nd w.val d s h).val.union];simp[WithinFactor];simp[RestrictWSSum];simp[Purge]; rw[help]) (w.val).disj (by simp[WithinFactor]; simp[RestrictWSSum]; simp[Purge];intro o oh; have help2 : o ∈ (RestrictWSum L nd w.val d s h).plect := (by simp[List.removeAll] at oh; obtain ⟨ oo, ooh⟩ :=oh; assumption); let help3:= (th18  s L nd w.val d h o);apply help3 at help2; assumption)
+  unfold WithoutFactor
+  unfold WithoutFactorPre
+  -- simp[WithinFactor] at aux4
+  -- simp[RestrictWSSum] at aux4
+  -- simp[Purge] at aux4
+
+  -- simp[WSumDom L nd w.val d s h]
+  
+  let aux5 := (WithinFactor L nd w.val d s h).property
+  have aux6 : List.map (fun w_1 ↦ (List.filter (fun o ↦ decide (o ⊆ w_1)) ((WithinFactor L nd (w.val) d s h).val).plect).toFinset) (w.val).plect =  (List.map (fun w_1 ↦ {x ∈ ((WithinFactor L nd (w.val) d s h).val).plect.toFinset | x ⊆ w_1}) (w.val).plect) := (by simp_all)
+  rw[aux6] at aux4 
+  simp[aux4]
+  simp[WithinFactor] 
+  simp[RestrictWSSum]
+  simp[Purge]
+  simp[WSumDom L nd w.val d s h]
+  
+#check th20 
+
+-- to do (31 of December 2026)
+-- define compWS that for weaverS t. We only need to show that shift2 carries weaverS t into weaverS t
+-- define the generation W of a weaver from a nodup list and sequence whose elements are in the list (needed for Bealer decomposition)
+-- define odot product
+-- define the operation of selectors
+-- prove that within and without properties and uniqueness of decomposition
+
 
