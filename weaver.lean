@@ -482,9 +482,16 @@ def sharp3 [DecidableEq t] (w : weaver t) : List (Finset t) :=
   (sharp2 w).map (fun n => (w.plect).getD n default)
 
 
-
 def sharp2L [DecidableEq t][Inhabited t] (w : weaver t)(s : List t)(h : s.length = w.plect.length):=
  (sharp2 w).map (fun n => s.getD n default)
+
+-- generating a weaver
+
+def getWeaver_plec [DecidableEq t](L : List t)(nd : L.Nodup)(S : List t)(con : S.toFinset = L.toFinset): List (Finset  ℕ) :=
+ L.map (fun s => (S.zipIdx.filterMap fun (x, i) => if x = s then some i else none).toFinset)
+
+#check getWeaver_plec
+
 
 -- prove that (sharp2 w).length = w.domain.length List.length_map is used
 
@@ -594,6 +601,19 @@ def shift2 [DecidableEq t1][DecidableEq t2][Inhabited t2](w : weaver t1)
 (l2 : List t2)(nd : l2.Nodup)(eq : w.domain.length = l2.length): weaver t2:=
  {domain := l2, dup := nd , plect := w.plect.map (fun s => Finset.image  (exten w.domain l2) s),
   disj :=  th5 t1 t2 w.domain l2 eq w.dup nd w.plect w.disj (by let k:= help_disj w.plect; let k2:= w.union; rw[k2] at k; assumption)  ,  union := by have g := w.union;  rw[image_list_union2 (exten w.domain l2) w.plect]; rw[g]; apply extWhole3 t1 t2 w.domain l2 eq w.dup nd}
+
+theorem shift_nonempty  [DecidableEq t1][DecidableEq t2][Inhabited t2] : ∀ (w : weaverS t1)
+(l2 : List t2)(nd : l2.Nodup)(eq : w.val.domain.length = l2.length), ∀ t ∈  w.val.plect.map (fun s => Finset.image  (exten w.val.domain l2) s), t.Nonempty:= by
+ intro w l2 nd eq t h
+ let aux:= w.property
+ simp at h
+ obtain ⟨ a, ah ,ah2⟩ := h
+ specialize aux a
+ apply aux at ah
+ simp_all
+ let aux2:= ah.image (exten w.val.domain l2)
+ rw[←ah2]
+ assumption
 
 
 theorem shiftSame [DecidableEq t][Inhabited t] : ∀ (w : weaver t),
@@ -875,7 +895,11 @@ def compW [DecidableEq t1][DecidableEq t2][Inhabited t2](w1 : weaverS t1)(w2 :we
    union:= th8  precomp.domain  precomp.plect w1.val.domain precomp.union w1.val.union w1.val.disj precomp.disj (by let aux:= w1.property; simp at aux; assumption) (by intro s; intro h;unfold precomp at h; unfold shift2 at h; simp at h;  obtain ⟨ a, ah, ah2⟩  := h; let aux1:= w2.property; specialize aux1 a; apply aux1 at ah; rw[← ah2]; rw[Finset.image_nonempty]; simp_all)}
 
 #check compW
+#check List.idxOf_lt_length_of_mem
+#check List.mem_iff_get
 
+def compWS  [DecidableEq t1][DecidableEq t2][Inhabited t2](w1 : weaverS t1)(w2 :weaverS t2)(const: w2.val.domain.length = w1.val.plect.length): weaverS t1 :=
+ ⟨ compW w1 w2 const, (by simp[compW]; let aux:= shift_nonempty  w2 w1.val.plect (th6   w1.val.plect (And.intro w1.property w1.val.disj) ) const; unfold shift2; simp[flat]; let help:= w2.property; let help2:= w2.val.union; intro a ah;simp[listUnionSet];specialize help a; let ahold:= ah; apply help at ah;simp at ah; rw[Finset.nonempty_def] at ah;obtain ⟨ x, xh⟩ := ah; have aux2 : ∃ a ∈ w2.val.plect, x ∈ a := (by use a); apply unionToExists2 at aux2; rw[help2] at aux2; use x;constructor; assumption; simp[exten]; have aux3:? x ∈ w2.val.domain := (by simp_all); let aux4:= w1.property; have help3:((w1.val).plect[List.idxOf x (w2.val).domain]?.getD default) ∈ (w1.val).plect := (by rw[List.getD_getElem?]; simp[← const]; let foo:= List.idxOf_lt_length_of_mem aux3;simp[foo]; ); apply aux4 at help3; simp at help3; assumption ) ⟩
 -- division of sequences
 
 def divisionS [DecidableEq t] (L : List t) (s : List ℕ) (h : s.sum = L.length) : List (List t) :=
@@ -1459,22 +1483,39 @@ def th20 [DecidableEq t][Inhabited t]: ∀ (L : List t)(nd : L.Nodup)(w : weaver
   -- simp[Purge] at aux4
 
   -- simp[WSumDom L nd w.val d s h]
-  
+
   let aux5 := (WithinFactor L nd w.val d s h).property
   have aux6 : List.map (fun w_1 ↦ (List.filter (fun o ↦ decide (o ⊆ w_1)) ((WithinFactor L nd (w.val) d s h).val).plect).toFinset) (w.val).plect =  (List.map (fun w_1 ↦ {x ∈ ((WithinFactor L nd (w.val) d s h).val).plect.toFinset | x ⊆ w_1}) (w.val).plect) := (by simp_all)
-  rw[aux6] at aux4 
+  rw[aux6] at aux4
   simp[aux4]
-  simp[WithinFactor] 
+  simp[WithinFactor]
   simp[RestrictWSSum]
   simp[Purge]
   simp[WSumDom L nd w.val d s h]
-  
-#check th20 
 
--- to do (31 of December 2026)
--- define compWS that for weaverS t. We only need to show that shift2 carries weaverS t into weaverS t
+#check th20
+
+def th21 [DecidableEq t][Inhabited t]: ∀ (L : List t)(nd : L.Nodup)(w : weaverS t) (d : w.val.domain = L)(s : List ℕ) (h : s.sum = L.length),
+(compWS (WithinFactor L nd w.val d s h) (WithoutFactor L nd w d s h) (factorcomp2 L nd w d s h)) =  w := by
+  intro L nd w d s h
+  let aux:=  th20 L nd w d s h
+  rcases w
+  simp_all
+  simp[compWS]
+  rename_i val pro
+  simp_all
+  rfl
+
+
+-- to do (1st of January of 2027)
 -- define the generation W of a weaver from a nodup list and sequence whose elements are in the list (needed for Bealer decomposition)
 -- define odot product
+
+def odot1 ( A : List (Finset ℕ)) (S : List ℕ)(eq : A.length = S.length) :=
+ let c : ℕ → Finset ℕ → Finset (ℕ × ℕ) := fun i => fun a => Finset.image  (fun x => (x,i) ) a
+ A.map (fun a => c S[List.idxOf a A]! a)
+
+
 -- define the operation of selectors
 -- prove that within and without properties and uniqueness of decomposition
 
